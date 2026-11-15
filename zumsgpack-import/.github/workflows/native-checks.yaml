@@ -12,9 +12,6 @@ on:
       - 'vignettes/**'
       - '_pkgdown.yml'
       - '.agents/**'
-  schedule:
-    # Weekly, so a latent problem surfaces without waiting for a push.
-    - cron: "15 12 * * 0"
   workflow_dispatch:
 
 name: native-checks

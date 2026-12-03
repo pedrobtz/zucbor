@@ -40,7 +40,11 @@ double cannot hold exactly: \code{"bigint"} returns a \code{cbor_bigint},
 \code{"double"} the nearest double, and \code{"error"} refuses the input.}
 
 \item{duplicate_keys}{If \code{FALSE} (the default), a map with the same key
-twice is invalid.}
+twice is refused, as by \code{\link[=cbor_validate]{cbor_validate()}}. So is a map two of whose keys
+become the same R value once converted, such as \code{1} and the bignum
+\verb{2(h'01')}, or a tag 0 and a tag 1 for the same instant; that is a
+\code{zucbor_duplicate_key} with status \code{"ZU_ERR_KEY_COLLISION"}, which
+\code{\link[=cbor_validate]{cbor_validate()}} cannot report, since it converts nothing.}
 
 \item{deterministic}{If \code{TRUE}, also require RFC 8949 section 4.2.1 core
 deterministic encoding: shortest integers, lengths and floats, definite

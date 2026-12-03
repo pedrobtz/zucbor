@@ -1,5 +1,14 @@
 # zucbor (development version)
 
+* With `duplicate_keys = FALSE`, the default, the decoders now refuse a map
+  two of whose keys become the same R value once converted: `1` and the
+  bignum `2(h'01')`, a tag 0 and a tag 1 for one instant, `[1]` and `[0x1801]`.
+  Such a map passed the duplicate-key check, which compares tagged and
+  container keys by their encoding, and gave a `cbor_map` that
+  `cbor_encode()` refused. It is a `zucbor_duplicate_key` with status
+  `"ZU_ERR_KEY_COLLISION"`. `cbor_validate()`, which converts nothing, still
+  accepts it (#74).
+
 * `cbor_encode(self_describe = TRUE)` did not count tag 55799 toward
   `max_depth`, so it could write bytes that `cbor_decode()` refuses at the
   same `max_depth`; at 1023 levels, at any. The tag is now a level, as the

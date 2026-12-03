@@ -147,8 +147,8 @@ zu_fault_message <- function(fault, class) {
     zucbor_deterministic_error = paste0("CBOR not in deterministic encoding", at,
                                         if (nzchar(detail)) detail else ": bignum not in preferred form"),
     zucbor_duplicate_key = paste0("duplicate map key", at,
-                                  if (identical(fault$status, "ZU_ERR_KEY_COLLISION"))
-                                    " once keys are stringified" else ""),
+                                  if (identical(fault$status, "ZU_ERR_KEY_COLLISION") &&
+                                      !is.na(fault$detail)) paste0(" ", fault$detail) else ""),
     zucbor_unrepresentable = paste0("CBOR value R cannot hold", at, detail),
     zucbor_unsupported_type = paste0("cannot encode `x`", detail),
     zucbor_invalid_argument = paste0("cannot encode `x`", detail),

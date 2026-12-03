@@ -1,5 +1,10 @@
 # zucbor (development version)
 
+* `cbor_encode(self_describe = TRUE)` did not count tag 55799 toward
+  `max_depth`, so it could write bytes that `cbor_decode()` refuses at the
+  same `max_depth`; at 1023 levels, at any. The tag is now a level, as the
+  decoder counts it (#75).
+
 * The shared object exports only `R_init_zucbor`, so TinyCBOR's `cbor_*`
   functions and zucbor's internal ones can no longer clash with another
   package's (#52).

@@ -30,7 +30,8 @@ if \code{FALSE}, it is an array of one. Names used as map keys are always
 single text strings.}
 
 \item{self_describe}{If \code{TRUE}, prefix each item with the self-describe
-tag 55799 (\verb{d9 d9 f7}), which marks bytes as CBOR.}
+tag 55799 (\verb{d9 d9 f7}), which marks bytes as CBOR. Like any tag, it
+counts as one level of \code{max_depth}.}
 
 \item{max_depth}{Deepest nesting to write, counting arrays, maps and tags
 as \code{\link[=cbor_decode]{cbor_decode()}} does, so its output always decodes at the same

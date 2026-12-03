@@ -165,7 +165,9 @@ test_that("an interrupt during the read unwinds and closes the connection", {
   path <- withr::local_tempfile(fileext = ".cbor")
   writeBin(rep(cbor_encode(1L), 2e5), path)
   con <- file(path)
-  # The limit fires in the sleep, mid-stream, however fast the machine.
+  # The limit fires mid-stream: in or just after the sleep, or earlier on a
+  # slow leg. R checks setTimeLimit() only at its periodic interrupt check,
+  # so where exactly is not fixed; that the read stopped short is (#73).
   seen <- 0
   interrupted <- tryCatch({
     setTimeLimit(elapsed = 0.05, transient = TRUE)
@@ -176,7 +178,7 @@ test_that("an interrupt during the read unwinds and closes the connection", {
     FALSE
   }, error = function(e) TRUE, finally = setTimeLimit())
   expect_true(interrupted)
-  expect_lte(seen, 1e5)
+  expect_lt(seen, 2e5)
   expect_error(isOpen(con))
   expect_identical(cbor_read_seq(path, each = function(i) NULL), 2e5)
 })

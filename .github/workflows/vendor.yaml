@@ -5,6 +5,7 @@ on:
     - cron: "1 19 * * 6"
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 name: vendor
 
@@ -12,6 +13,20 @@ permissions:
   contents: read
 
 jobs:
+  # ci.md: a documentation-only pull request skips the jobs below, through
+  # r-actions' changes.yml (#61); assurance.yml reports a job not wired to it.
+  changes:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:vendor'))
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
+    with:
+      name: vendor
+
   # src/vendor/tinycbor is TinyCBOR verbatim and is never edited in place.
   # tools/verify-vendor re-derives it from the pinned release and fails on any
   # difference; the PR guard then requires a change under src/vendor to come
@@ -19,6 +34,13 @@ jobs:
   # the manifest changed when the file set is. A version bump also fails
   # test-info.R's literal until that is updated, so the guard need not ask.
   vendor:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:vendor'))
     uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
     with:
       verify: tools/verify-vendor
@@ -29,6 +51,8 @@ jobs:
   # abort, exit or assert (design section 13, trap 4). Checked on a plain
   # R CMD INSTALL build, which compiles with R's -DNDEBUG as CRAN does.
   symbols:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: no console or exit symbols
     steps:
@@ -46,6 +70,8 @@ jobs:
   # A TinyCBOR update that adds an enumerator must add it to src/zu_cond.c's
   # table on purpose (design section 10).
   status-table:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: status table matches cbor.h
     steps:

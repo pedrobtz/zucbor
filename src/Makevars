@@ -13,6 +13,12 @@
 # platform (design section 13, trap 5). Inert off Windows.
 PKG_CPPFLAGS = -Itinycbor -Ivendor/tinycbor -D__USE_MINGW_ANSI_STDIO=1
 
+# Hidden by default, so zucbor.so exports R_init_zucbor (attribute_visible in
+# init.c) and nothing else: neither TinyCBOR's cbor_* functions nor the
+# project's zu_* ones can clash with another package's (zu-family R3, #52;
+# test-abi.R). Empty where the toolchain has no such flag, as on Windows.
+PKG_CFLAGS = $(C_VISIBILITY)
+
 TINYCBOR_OBJECTS = \
 	vendor/tinycbor/cborerrorstrings.o \
 	vendor/tinycbor/cborparser.o \

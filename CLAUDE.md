@@ -49,10 +49,12 @@ Stage 16 tables map each design §20 acceptance criterion to what verifies it.
 ## Versions and dependents
 
 The current version's parent issue is
-[#56](https://github.com/pedrobtz/zucbor/issues/56) for `v0.1.1`. Its open
-sub-issues are #52 (zu-family conventions), #49 (zubin's buffer and cursor)
-and #41 (zufast primitives). #57 is the reminder that the next submission
-opens from 2026-12-02. Sibling packages that depend on this one: none. No
+[#56](https://github.com/pedrobtz/zucbor/issues/56) for `v0.1.1`, a patch
+release; its body holds the plan. Its sub-issues are #52 (zu-family
+conventions), #60 (QCBOR fixture), #61 (CI gating), #70 (`cran-release.yaml`)
+and #71 (the review). #41 (zufast, narrowed) is deferred and #49 (zubin) is
+not adopted: design decisions 35 and 36. #57 is the reminder that the next
+submission opens from 2026-12-02. Sibling packages that depend on this one: none. No
 sibling is a confirmed consumer, so v1 is the R API only, with no C API and
 no archive.
 
@@ -141,6 +143,9 @@ user-facing value classes `cbor_`, because users construct them.
   hold everything `PROTECT`ed or `R_alloc()`ed. Scratch allocated after a
   `vmaxget()` mark dies at its `vmaxset()`: never keep a pointer to it past
   that (the encoder's map pools did, until Stage 10).
+- **`zucbor.so` exports `R_init_zucbor` and nothing else** (`$(C_VISIBILITY)`
+  in `src/Makevars`, `test-abi.R`). A new `.Call` entry point goes in
+  `init.c`'s table, never in the export list.
 - **`zu_raise_fault()` builds its condition directly:** `do.call()` would
   evaluate the user's call again.
 - **The design's mapping tables, the roxygen docs and the tests are the same
@@ -184,6 +189,12 @@ driven by `tools/sanitizer-exercise.R`, both with `-UNDEBUG`), valgrind, LTO,
 gctorture (quick on a pull request, step 100 after merge), a blocking rchk,
 and runs `tools/run-conformance`; it also runs weekly. `vendor.yaml` calls the
 shared vendor check and runs `tools/check-status-table`.
+
+`cran-release.yaml` tags each submission when `CRAN-SUBMISSION` is pushed and
+opens the `.9000` bump; it and `coverage.yaml` hold write tokens, so they pin
+r-actions by commit SHA, the rest by `@v1`. `native-checks.yaml`,
+`vendor.yaml` and `hardening.yaml` gate their own jobs through r-actions'
+`changes.yml`, so a documentation-only pull request skips them.
 
 Package-owned: `hardening.yaml` runs `tools/run-lint`,
 `tools/run-mutation-check`, `tools/check-no-network` and `tools/run-fuzz`

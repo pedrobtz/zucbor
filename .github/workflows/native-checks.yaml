@@ -2,19 +2,14 @@
 # parser and points it at untrusted input. These jobs make the robustness
 # claims testable rather than asserted (design sections 12 and 16).
 #
-# paths-ignore skips the workflow for prose-only changes. man/ is left out of
-# it on purpose: R CMD check runs the examples, and valgrind runs them
-# instrumented.
+# A documentation-only pull request skips every job: the r-actions calls gate
+# themselves, and the conformance job goes through changes.yml (#61). man/
+# is not documentation to the gate, since R CMD check runs the examples.
 on:
   # No `push:`: a pull request already checks its merge with main,
   # and the schedule checks main (r-actions README, "Pushes to main").
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'vignettes/**'
-      - '_pkgdown.yml'
-      - '.agents/**'
-      - 'docs/**'
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   schedule:
     # Weekly, so a latent problem surfaces without waiting for a push.
     - cron: "56 18 * * 6"
@@ -25,6 +20,20 @@ name: native-checks
 permissions: read-all
 
 jobs:
+  # ci.md: a documentation-only pull request skips the jobs below, through
+  # r-actions' changes.yml (#61); assurance.yml reports a job not wired to it.
+  changes:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
+    with:
+      name: native-checks
+
   # UBSan over the whole suite on a runner, plus the ASan containers running
   # tools/sanitizer-exercise.R (base R only: the images carry no testthat).
   #
@@ -34,6 +43,13 @@ jobs:
   # the same violation is an assert() that aborts the job (design section 13,
   # trap 3). It applies to the runner job and the clang ASan container.
   sanitizers:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
     with:
       asan: true
@@ -42,9 +58,23 @@ jobs:
       extra-ubsan-checks: -UNDEBUG
 
   valgrind:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
 
   lto:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
 
   # The wide quick step on each pull-request push, step 100 after merge.
@@ -52,6 +82,13 @@ jobs:
   # they check limits and an interrupt path, not PROTECT discipline, and
   # under gctorture they would take hours (r-actions advises exactly this).
   gctorture:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@v1
     with:
       step: 100
@@ -61,6 +98,13 @@ jobs:
 
   # Blocking from the first run: the C code is new, so any finding is ours.
   rchk:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
     with:
       fail-on-findings: true
@@ -70,6 +114,8 @@ jobs:
   # vectors must show no difference its baselines do not explain. Needs the
   # network, so it lives here and never in the test suite.
   conformance:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: conformance
     steps:

@@ -761,6 +761,8 @@ fuzz/                         libFuzzer targets, canary, arena, probe (not in th
 | condition classes | `zucbor_` |
 | S3 classes returned to users | `cbor_` |
 
+**The `zu_` prefix is the zu family's one exception.** zukomp reserves `zu_`/`ZU_` for itself; zucbor's C internals predate that and keep `zu_` (2026-12-03, zu-family R4, #52). It cannot clash: the shared object is compiled with `$(C_VISIBILITY)` and exports `R_init_zucbor` alone (decision 34), so no `zu_` symbol leaves it. A rename to a free prefix (`zcb_`; `zuc_` is zucrypt's) waits for a release that rewrites the C core anyway.
+
 The value classes are `cbor_*`, not `zucbor_*`, because users construct them (`cbor_map()`, `cbor_tag()`) and they name CBOR concepts, not package internals. `zuyaml`'s `zuyaml_map` / `zuyaml_bigint` are classes users only receive.
 
 ---
@@ -895,6 +897,9 @@ The decode gain is the check phase's and the build's per-item work disappearing:
 | 31 | CBOR inside binary framing | `cbor_decode_prefix()`: first item checked and decoded, the rest not read (§5, Stage 11) |
 | 32 | RFC 8746 typed arrays | Decoded always (§6.9); encoded only with `typed_arrays = TRUE`, as tags 78, 86 and 1040, little-endian (§7.6, Stage 12) |
 | 33 | Data frames | Encoded as an array of row maps (§7.7); decoded opt-in with `data_frame = TRUE`, bounded by `max_cells` (§6.10, Stage 14) |
+| 34 | Exported symbols | `R_init_zucbor` only: `src/Makevars` sets `PKG_CFLAGS = $(C_VISIBILITY)`, asserted by `test-abi.R` (2026-12-03, zu-family R3, #52) |
+| 35 | zufast (#41) | Not adopted for what zucbor already does and tests exhaustively: half floats, UTF-8, big-endian reads, base64/hex (2026-12-03, zu-family R10, #52). #41 is narrowed to two candidates for a later version: Ryu's shortest digits for the diagnostic printer's floats, and tag 0 date-times once zufast has a strict RFC 3339 mode, since its general grammar is wider and would loosen the `date-content` guard. UUIDs stay a recipe (decision 30), so there is nothing to replace |
+| 36 | zubin (#49) | Not adopted (2026-12-03, zu-family R10, #52). The encoder's buffer already follows zubin's ownership rule and is covered by gctorture, ASan and valgrind; swapping it adds two `LinkingTo:` dependencies to the code most likely to break, for no change a user sees |
 
 ---
 

@@ -2,6 +2,10 @@
 
 ## zucbor (development version)
 
+- The shared object exports only `R_init_zucbor`, so TinyCBOR’s `cbor_*`
+  functions and zucbor’s internal ones can no longer clash with another
+  package’s ([\#52](https://github.com/pedrobtz/zucbor/issues/52)).
+
 - [`cbor_diagnose()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_diagnose.md)
   printed subnormal doubles wrongly on Windows arm64, for example the
   smallest one as `3.3621031431120935e-4932` instead of `5.0e-324`.

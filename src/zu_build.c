@@ -1190,8 +1190,13 @@ static void fp_value(zu_fpbuf *f, SEXP x)
         break;
     }
     SEXP attrs[] = {R_ClassSymbol, R_DimSymbol, R_NamesSymbol, R_LevelsSymbol, Rf_install("tzone")};
-    for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++)
-        fp_value(f, Rf_getAttrib(x, attrs[i]));
+    for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++) {
+        /* getAttrib() may allocate (names of a one-dimensional array), and
+         * fp_put() allocates, so the attribute is protected. */
+        SEXP a = PROTECT(Rf_getAttrib(x, attrs[i]));
+        fp_value(f, a);
+        UNPROTECT(1);
+    }
 }
 
 static int fp_cmp(const zu_fpbuf *f, const zu_fp *a, const zu_fp *b)

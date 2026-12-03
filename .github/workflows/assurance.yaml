@@ -1,0 +1,15 @@
+# Holds .agents/assurance.md to the portfolio's assurance standard, and this
+# package's own workflows to ci.md's gating rule (r-actions assurance.yml).
+on:
+  # No `push:` (ci.md): a pull request checks its merge with main.
+  pull_request:
+  workflow_dispatch:
+
+name: assurance
+
+permissions:
+  contents: read
+
+jobs:
+  assurance:
+    uses: pedrobtz/r-actions/.github/workflows/assurance.yml@v1

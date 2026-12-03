@@ -196,6 +196,11 @@ r-actions by commit SHA, the rest by `@v1`. `native-checks.yaml`,
 `vendor.yaml` and `hardening.yaml` gate their own jobs through r-actions'
 `changes.yml`, so a documentation-only pull request skips them.
 
+`assurance.yaml` calls r-actions' `assurance.yml`, which holds
+[`.agents/assurance.md`](.agents/assurance.md) to the shared assurance
+standard: every required check, boundary oracle and limit straddle is
+`done` or a `gap #<issue>` labelled `assurance`.
+
 Package-owned: `hardening.yaml` runs `tools/run-lint`,
 `tools/run-mutation-check`, `tools/check-no-network` and `tools/run-fuzz`
 (2 minutes per target on a pull request, 30 nightly). `pkgdown.yaml` deploys

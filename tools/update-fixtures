@@ -10,7 +10,7 @@
 # its source unnoticed. Needs jsonlite and network access.
 #
 # Sources, each pinned (an RFC's text is fixed once published):
-QCBOR_COMMIT <- "65fd7cb41644477306761ed0f8514e17c66ccfa9"
+QCBOR_COMMIT <- "4cde6de67d888a7ba8cbfd77bedc92365032f5e8"
 COSE_COMMIT <- "53c9d634333bb4f529d78f5980fffa2667ee2c12"
 WEBAUTHN_COMMIT <- "9d88b7681b10926a41fd18b78e206a01804ed855"
 
@@ -39,11 +39,11 @@ m <- regmatches(body, gregexpr("\\{\\(uint8_t\\[\\]\\)\\{[^}]*\\},\\s*[0-9]+\\}"
 vectors <- vapply(m, function(v) {
   bytes <- strtoi(regmatches(v, gregexpr("(?<=0x)[0-9a-fA-F]{2}", v, perl = TRUE))[[1]], 16L)
   n <- as.integer(sub(".*\\},\\s*([0-9]+)\\}$", "\\1", v))
-  # Three entries declare a length that differs from their bytes. Where it
-  # is shorter, QCBOR's test reads only that many, so do we; where it is
-  # longer, the test reads past its own array, and the bytes listed are
-  # what is really there.
-  if (n < length(bytes)) bytes <- bytes[seq_len(n)]
+  # Each entry declares its length beside its bytes. Three disagreed until
+  # QCBOR#421/#422; fail rather than guess if one ever does again.
+  if (n != length(bytes)) {
+    stop(sprintf("QCBOR vector %s declares %d bytes and lists %d", v, n, length(bytes)))
+  }
   hex_of(bytes)
 }, "", USE.NAMES = FALSE)
 stopifnot(length(vectors) == 122L, !anyDuplicated(vectors))

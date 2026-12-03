@@ -8,18 +8,17 @@ what is committed. The tests read only these files and never use the network.
 
 | File | Source | Pinned at | Licence |
 |---|---|---|---|
-| `qcbor-not-well-formed.txt` | [QCBOR](https://github.com/laurencelundblade/QCBOR) `test/not_well_formed_cbor.h`: 122 not-well-formed items | commit `65fd7cb4` | BSD-3-Clause, © 2019 Laurence Lundblade; text in `QCBOR-LICENSE` |
+| `qcbor-not-well-formed.txt` | [QCBOR](https://github.com/laurencelundblade/QCBOR) `test/not_well_formed_cbor.h`: 122 not-well-formed items | commit `4cde6de6` | BSD-3-Clause, © 2019 Laurence Lundblade; text in `QCBOR-LICENSE` |
 | `cose-wg-examples.tsv` | [cose-wg/Examples](https://github.com/cose-wg/Examples): every message (`output`) and every `ToBeSign`, `ToMac` and `AAD` structure | commit `53c9d634` | Unlicense (public domain) |
 | `spec-examples.tsv` | RFC 8392 (CWT) Appendix A hex figures; RFC 8428 (SenML) Section 6 dump; WebAuthn Level 3 test vectors (`attestationObject`) | RFC text; `w3c/webauthn` commit `9d88b768` | IETF Trust Legal Provisions (code components, BSD-style); W3C Software and Document License |
 
 Known upstream defects, found while importing:
 
-- **QCBOR:** three vectors declare a length other than the bytes they list.
-  Two declare 6 bytes and list 4, so QCBOR's own test reads 2 bytes past
-  its array. One declares 2 and lists 4. The fixture keeps what QCBOR's test
-  actually reads: the listed bytes, cut to the declared length when that is
-  shorter. Reported as
-  [laurencelundblade/QCBOR#412](https://github.com/laurencelundblade/QCBOR/issues/412).
+- **QCBOR:** three vectors used to declare a length other than the bytes
+  they list, so QCBOR's own test read past its array. Reported as
+  [laurencelundblade/QCBOR#412](https://github.com/laurencelundblade/QCBOR/issues/412)
+  and fixed upstream by #421 and #422; since `4cde6de6`,
+  `tools/update-fixtures` fails if a declared length ever differs again.
 - **cose-wg/Examples:** in `x509-examples/signed-01.json` and `signed-02.json`,
   the `cbor_diag` shows the `kid` header as a byte string (`h'416C…'`), while
   the `cbor` hex encodes it as the text string `"Alice Lovelace"`. The hex is

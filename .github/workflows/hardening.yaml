@@ -11,6 +11,7 @@ on:
   # No `push:`: a pull request already checks its merge with main,
   # and the schedule checks main (r-actions README, "Pushes to main").
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   schedule:
     - cron: "51 18 * * 5"  # weekly, Fridays
   workflow_dispatch:
@@ -21,7 +22,23 @@ permissions:
   contents: read
 
 jobs:
+  # ci.md: a documentation-only pull request skips the jobs below, through
+  # r-actions' changes.yml (#61); assurance.yml reports a job not wired to it.
+  changes:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:hardening'))
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
+    with:
+      name: hardening
+
   gates:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: lint, mutation, no network
     steps:
@@ -34,6 +51,8 @@ jobs:
       - run: tools/check-no-network
 
   fuzz:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: fuzz (check phase)
     steps:

@@ -1,15 +1,22 @@
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+0 errors | 0 warnings | 0 notes
 
-* This is a new submission.
+## Submission
+
+This is an update to 0.1.0, published on 2026-10-21. It is a patch release
+that fixes decoder correctness bugs found in review: maps whose keys collide
+once converted to R values, NaN payloads decoding as `NA_real_`, and error
+offsets and delivery when a sequence is read item by item. The full list is
+in NEWS.md.
 
 ## Test environments
 
 CI runs through the reusable workflows of pedrobtz/r-actions on GitHub
 Actions:
 
-* macOS (R release), Windows (R release), Ubuntu (R release and oldrel-1).
+* macOS (R release), Windows (R release and R-devel), Ubuntu (R release
+  and oldrel-1).
 * CRAN-like r-devel containers (r-hub/containers images) matching CRAN's
   r-devel-linux-x86_64-debian-gcc (GCC 16) and -debian-clang (clang 23,
   `-std=gnu23`) flavours.

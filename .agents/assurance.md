@@ -93,7 +93,7 @@ One row per limit the package enforces. "Straddled by" is the test of
 | `ZU_MAX_DEPTH_CAP` 1023 (TinyCBOR `CBOR_PARSER_MAX_RECURSIONS` - 1) | containers and tags | tests/testthat/test-limits.R at 1023 and 1024; src/zu_tinycbor_check.c fails the build on drift |
 | `ZU_MAX_DEPTH_CAP` under `deterministic = TRUE`, and for maps | containers and tags | gap #88 |
 | `max_depth`, encode | containers and tags, as on decode | tests/testthat/test-encode.R, tests/testthat/test-typed-arrays.R, tests/testthat/test-data-frame.R, tests/testthat/test-handlers.R |
-| `max_depth`, encode, under `cbor_encode_seq()`, `self_describe` and the cap | containers and tags | gap #89 |
+| `max_depth`, encode, under `cbor_encode_seq()`, `self_describe` and the cap | containers and tags | tests/testthat/test-encode.R: the smallest `max_depth` that encodes, decoded at it and one below, over eleven shapes, both encoders, with and without `self_describe`; the cap at 1022, 1023 and 1024 on every path; argument edges |
 | `max_items` | items, every tag and string chunk included; summed over a sequence, per item with `each =` | tests/testthat/test-limits.R (`cbor_validate()`), tests/testthat/test-read-each.R (`each =`) |
 | `max_items`, other paths and the sum over a sequence | items | gap #90 |
 | `max_size` | input bytes; for `cbor_read()`, bytes read from the connection; for `each =`, one item's bytes | tests/testthat/test-limits.R (`cbor_validate()`), tests/testthat/test-read.R (path) |

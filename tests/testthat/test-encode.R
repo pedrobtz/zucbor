@@ -286,6 +286,82 @@ test_that("the encoder charges depth as the decoder does", {
   expect_identical(e$limit, "max_depth")
 })
 
+test_that("the smallest max_depth that encodes is the smallest that decodes (#89)", {
+  nest <- function(d, leaf) { x <- leaf; for (i in seq_len(d)) x <- list(x); x }
+  shapes <- list(
+    scalar = 1L,
+    array = list(1L, 2L),
+    map = list(a = 1L, b = list(c = 2L)),
+    container_key = cbor_map(list(list(1L, list(2L))), list(3L)),
+    nested_tag = cbor_tag(6, cbor_tag(7, list(1L))),
+    date = as.Date("2020-01-02"),
+    posixct = as.POSIXct(0, origin = "1970-01-01", tz = "UTC"),
+    bigint = cbor_bigint("18446744073709551616"),
+    typed = c(1.5, 2.5),
+    matrix = matrix(1:6, 2),
+    data_frame = data.frame(a = 1:2, b = c("x", "y"))
+  )
+  smallest <- function(f) {
+    for (m in 1:20) {
+      b <- tryCatch(f(m), zucbor_depth_limit = function(e) NULL)
+      if (!is.null(b)) return(list(m = m, bytes = b))
+    }
+    stop("no max_depth up to 20 encodes")
+  }
+  for (name in names(shapes)) {
+    for (d in 0:2) {
+      x <- nest(d, shapes[[name]])
+      for (sd in c(FALSE, TRUE)) {
+        for (seq in c(FALSE, TRUE)) {
+          info <- paste(name, d, sd, seq)
+          enc <- if (seq) {
+            function(m) cbor_encode_seq(list(1L, x), self_describe = sd, max_depth = m,
+                                        typed_arrays = TRUE)
+          } else {
+            function(m) cbor_encode(x, self_describe = sd, max_depth = m, typed_arrays = TRUE)
+          }
+          s <- smallest(enc)
+          expect_true(cbor_validate(s$bytes, sequence = seq, max_depth = s$m), info = info)
+          if (s$m > 1) {
+            expect_false(cbor_validate(s$bytes, sequence = seq, max_depth = s$m - 1),
+                         info = info)
+          }
+        }
+      }
+    }
+  }
+})
+
+test_that("the encoder's max_depth cap is straddled on every path (#89)", {
+  nest <- function(d, leaf) { x <- leaf; for (i in seq_len(d)) x <- list(x); x }
+  # Without the self-describe tag, 1023 containers fill the cap.
+  for (seq in c(FALSE, TRUE)) {
+    enc <- function(x, ...) {
+      if (seq) cbor_encode_seq(list(x), ...) else cbor_encode(x, ...)
+    }
+    for (sd in c(FALSE, TRUE)) {
+      info <- paste(seq, sd)
+      fits <- 1023 - sd
+      b <- enc(nest(fits, 1L), self_describe = sd, max_depth = 1023)
+      expect_true(cbor_validate(b, sequence = seq, max_depth = 1023), info = info)
+      expect_false(cbor_validate(b, sequence = seq, max_depth = 1022), info = info)
+      expect_error(enc(nest(fits, 1L), self_describe = sd, max_depth = 1022),
+                   class = "zucbor_depth_limit", info = info)
+      expect_error(enc(nest(fits + 1, 1L), self_describe = sd, max_depth = 1023),
+                   class = "zucbor_depth_limit", info = info)
+    }
+  }
+  # The argument: a whole number from 1 to 1023.
+  for (f in list(cbor_encode, function(x, ...) cbor_encode_seq(list(x), ...))) {
+    expect_type(f(1L, max_depth = 1), "raw")
+    expect_type(f(1L, max_depth = 1023), "raw")
+    for (bad in list(0, 1024, NA, NA_integer_, 0.5, 1.5, Inf, -Inf, NaN, "1", c(1, 2),
+                     integer())) {
+      expect_error(f(1L, max_depth = bad), class = "zucbor_invalid_argument")
+    }
+  }
+})
+
 test_that("encode arguments are checked", {
   for (arg in c("auto_unbox", "self_describe")) {
     args <- list(x = 1)

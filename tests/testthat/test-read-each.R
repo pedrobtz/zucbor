@@ -182,3 +182,44 @@ test_that("an interrupt during the read unwinds and closes the connection", {
   expect_error(isOpen(con))
   expect_identical(cbor_read_seq(path, each = function(i) NULL), 2e5)
 })
+
+test_that("a fault while building comes after the items before it, at its stream offset (#102)", {
+  # Three integers, a map whose keys collide once converted, then another.
+  x <- hex_raw("0a 0b 0c a2 01 01 c2 41 01 02 0d")
+  want <- tryCatch(cbor_decode_seq(x), error = function(e) e$offset)
+  expect_identical(want, 6)
+  for (block in c(1, 3, 4, 65536)) {
+    got <- list()
+    con <- local_raw_con(x)
+    e <- expect_error(zucbor:::zu_read_each(con, function(item) got[[length(got) + 1L]] <<- item,
+                                            64 * 1024^2, NULL, block = block),
+                      class = "zucbor_duplicate_key", info = paste(block))
+    expect_identical(got, list(10L, 11L, 12L), info = paste(block))
+    expect_identical(e$offset, want, info = paste(block))
+  }
+  # Past the first read: offsets count from the start of the stream.
+  path <- withr::local_tempfile(fileext = ".cbor")
+  y <- c(rep(as.raw(0x0a), 65537), hex_raw("a2 01 01 c2 41 01 02"))
+  writeBin(y, path)
+  n <- 0
+  e <- expect_error(cbor_read_seq(path, each = function(item) n <<- n + 1),
+                    class = "zucbor_duplicate_key")
+  expect_identical(e$offset, 65540)
+  expect_identical(n, 65537)
+  # The same for the faults that predate #74.
+  writeBin(c(rep(as.raw(0x0a), 100), hex_raw("1b ff ff ff ff ff ff ff ff")), path)
+  e <- expect_error(cbor_read_seq(path, each = function(item) NULL, big_integers = "error"),
+                    class = "zucbor_unrepresentable")
+  expect_identical(e$offset, 100)
+})
+
+test_that("a tag handler's error comes after the items before it (#102)", {
+  x <- hex_raw("0a 0b 0c c6 00 0d")
+  n <- 0
+  fail <- function(v) stop(structure(class = c("my_error", "error", "condition"),
+                                     list(message = "no", call = NULL)))
+  expect_error(cbor_read_seq(local_raw_con(x), each = function(item) n <<- n + 1,
+                             tag_handlers = list("6" = fail)),
+               class = "my_error")
+  expect_identical(n, 3)
+})

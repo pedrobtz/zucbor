@@ -147,4 +147,27 @@ for (v in list(c(1.5, NA, NaN, -0), c(1L, NA), matrix(1:6, 2), array(runif(24), 
   stopifnot(identical(cbor_decode(b), v))
 }
 
+# Keys equal once converted (#74, #99-#107): the hash, its memo, the merge
+# sort and the comparison, on maps that collide and maps that do not, under
+# every decoder, a stream read and a tag handler.
+conv <- c("a2 01 00 c2 41 01 00", "a2 61 61 01 d9 d9 f7 61 61 02", "a2 f6 01 f7 02",
+          "a2 81 f9 7e 00 01 81 fb 7f f8 00 00 00 00 00 01 02", "a3 61 61 00 01 00 c2 41 02 00",
+          "a2 d8 56 48 00 00 00 00 00 00 f8 7f 01 d8 56 48 01 00 00 00 00 00 f8 7f 02",
+          "0a 0b a2 01 01 c2 41 01 02 0c")
+for (h in conv) for (mk in c("auto", "map", "string")) {
+  x <- hex_raw(h)
+  tryCatch(cbor_decode_seq(x, map_keys = mk), zucbor_error = function(e) NULL)
+  tryCatch(cbor_decode_seq(x, map_keys = mk, duplicate_keys = TRUE), zucbor_error = function(e) NULL)
+  con <- rawConnection(x)
+  tryCatch(cbor_read_seq(con, each = function(item) NULL, map_keys = mk,
+                         tag_handlers = list("6" = function(v) stop("no"))),
+           error = function(e) NULL)
+  close(con)
+}
+many <- c(hex_raw("b9 03 e8"), unlist(lapply(c(0:998, 0), function(i) c(cbor_encode(cbor_tag(1, i)), as.raw(0)))))
+tryCatch(cbor_decode(many), zucbor_error = function(e) NULL)
+deep <- c(hex_raw("5a"), writeBin(4096L, raw(), size = 4, endian = "big"), as.raw(rep(1, 4096)))
+for (i in 1:50) deep <- c(hex_raw("a2 c1 00 00"), deep, hex_raw("00"))
+stopifnot(inherits(cbor_decode(deep), "cbor_map"))
+
 cat("sanitizer exercise complete\n")

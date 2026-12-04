@@ -113,3 +113,74 @@ test_that("keys that stay distinct in R are not refused (#74)", {
   # Text keys alone are the walk's to check; a mixed map with distinct keys passes.
   expect_length(cbor_decode(hex_raw("a3 61 61 00 01 00 c2 41 02 00"))$keys, 3)
 })
+
+test_that("keys refused once converted, whatever the map becomes (#99, #101, #105)", {
+  refused_at <- function(hex, ...) {
+    x <- hex_raw(hex)
+    expect_true(cbor_validate(x), info = hex)
+    e <- expect_error(cbor_decode(x, ...), class = "zucbor_duplicate_key", info = hex)
+    expect_identical(e$status, "ZU_ERR_KEY_COLLISION", info = hex)
+    e$offset
+  }
+  # "a" and 55799("a") would be a list with repeated names (#99).
+  expect_identical(refused_at("a2 61 61 01 d9 d9 f7 61 61 02"), 4)
+  expect_identical(refused_at("81 a2 61 61 01 d9 d9 f7 61 61 02", data_frame = TRUE), 5)
+  v <- cbor_decode(hex_raw("a2 61 61 01 d9 d9 f7 61 61 02"), duplicate_keys = TRUE)
+  expect_s3_class(v, "cbor_map")
+  expect_identical(v$keys, list("a", "a"))
+  # null and undefined are both NULL, with or without another key (#101).
+  expect_identical(refused_at("a2 f6 01 f7 02"), 3)
+  expect_identical(refused_at("a3 f6 01 61 62 02 f7 03"), 6)
+  # Every NaN but NA is one key inside a converted key, as in the walk (#105).
+  expect_identical(refused_at("a2 81 f9 7e 00 01 81 fb 7f f8 00 00 00 00 00 01 02"), 6)
+  expect_identical(refused_at("a2 c1 f9 7e 00 01 c1 fb 7f f8 00 00 00 00 00 01 02"), 6)
+  # A typed array keeps NaN payloads, which R cannot tell apart.
+  expect_identical(refused_at("a2 d8 56 48 00 00 00 00 00 00 f8 7f 01 d8 56 48 01 00 00 00 00 00 f8 7f 02"), 13)
+  # -0 inside a converted key is still not 0.
+  expect_length(cbor_decode(hex_raw("a2 81 f9 00 00 01 81 f9 80 00 02"))$keys, 2)
+})
+
+test_that("map_keys = \"string\" reports the second key's offset (#104)", {
+  e <- expect_error(cbor_decode(hex_raw("82 00 a2 61 31 01 01 02"), map_keys = "string"),
+                    class = "zucbor_duplicate_key")
+  expect_identical(e$status, "ZU_ERR_KEY_COLLISION")
+  expect_identical(e$offset, 6)
+})
+
+test_that("converted keys are sorted: the earliest second key of many is found (#107)", {
+  offset <- function(hex) {
+    e <- expect_error(cbor_decode(hex_raw(hex)), class = "zucbor_duplicate_key", info = hex)
+    e$offset
+  }
+  # Colliding keys that are not neighbours in the input.
+  expect_identical(offset("a4 01 00 61 61 00 61 62 00 c2 41 01 00"), 9)
+  # Two colliding pairs: the one whose second key comes first is reported.
+  expect_identical(offset("a4 c2 41 02 00 01 00 c2 41 01 00 02 00"), 7)
+  # A thousand distinct tagged keys and one that repeats the first,
+  # so the merge sort takes every pass.
+  # Built by hand: the encoder would sort the keys.
+  map_of <- function(keys) {
+    c(hex_raw("b9 03 e8"), unlist(lapply(keys, function(k) c(cbor_encode(k), as.raw(0)))))
+  }
+  keys <- c(lapply(0:998, function(i) cbor_tag(1, i)), list(cbor_tag(0, "1970-01-01T00:00:00Z")))
+  x <- map_of(keys)
+  last <- cbor_encode(keys[[1000]])
+  e <- expect_error(cbor_decode(x), class = "zucbor_duplicate_key")
+  expect_identical(e$offset, as.numeric(length(x) - length(last) - 1))
+  keys[[1000]] <- cbor_tag(0, "2100-01-01T00:00:00Z")
+  expect_length(cbor_decode(map_of(keys))$keys, 1000)
+})
+
+test_that("checking converted keys takes memory linear in the input (#100)", {
+  skip_heavy()
+  # Nested maps {1(0): 0, <inner map>: 0} around a 1 MB byte string: every
+  # level hashes the map below it, which was a copy of it before.
+  x <- c(hex_raw("5a"), writeBin(1e6L, raw(), size = 4, endian = "big"), as.raw(rep(1, 1e6)))
+  for (i in 1:100) x <- c(hex_raw("a2 c1 00 00"), x, hex_raw("00"))
+  gc(reset = TRUE)
+  before <- gc()["Vcells", "used"]
+  v <- cbor_decode(x)
+  used <- (gc()["Vcells", "max used"] - before) * 8     # a Vcell is 8 bytes
+  expect_s3_class(v, "cbor_map")
+  expect_lt(used, 10 * length(x))
+})

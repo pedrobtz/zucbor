@@ -96,9 +96,11 @@
 #' @param duplicate_keys If `FALSE` (the default), a map with the same key
 #'   twice is refused, as by [cbor_validate()]. So is a map two of whose keys
 #'   become the same R value once converted, such as `1` and the bignum
-#'   `2(h'01')`, or a tag 0 and a tag 1 for the same instant; that is a
-#'   `zucbor_duplicate_key` with status `"ZU_ERR_KEY_COLLISION"`, which
-#'   [cbor_validate()] cannot report, since it converts nothing.
+#'   `2(h'01')`, a tag 0 and a tag 1 for the same instant, or `null` and
+#'   `undefined`. That is a `zucbor_duplicate_key` with status
+#'   `"ZU_ERR_KEY_COLLISION"`, at the second key. [cbor_validate()] cannot
+#'   report it, since it converts nothing. If `TRUE`, such a map is accepted
+#'   and decodes as a `cbor_map`, keeping every entry.
 #' @param tags `"convert"` turns the tags in the table into R values and
 #'   keeps the rest as `cbor_tag`; `"keep"` makes every tag a `cbor_tag`.
 #' @param big_integers What to do with an integer beyond 2^53, which a

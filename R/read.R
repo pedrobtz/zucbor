@@ -99,7 +99,13 @@ zu_read_each <- function(file, each, max_size, call, ..., block = 65536) {
     buf <- if (length(buf)) c(buf, b) else b
     repeat {
       res <- .Call(zucbor_decode, buf, a$opts, a$max_items, call, a$handlers)
-      if (!is.null(res[[1L]])) raise(res[[1L]], base)
+      # A fault, or a tag handler's error, while building comes with the
+      # items before it, which `each` sees first (#102).
+      if (!is.null(res[[1L]]) || !is.null(res[[4L]])) {
+        for (item in res[[2L]]) each(item)
+        if (!is.null(res[[1L]])) raise(res[[1L]], base)
+        stop(res[[4L]])
+      }
       used <- res[[3L]]
       if (used == 0) break
       for (item in res[[2L]]) each(item)

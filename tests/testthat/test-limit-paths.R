@@ -133,10 +133,16 @@ test_that("max_cells is straddled on every path that builds (#92)", {
     got <- path_outcomes(paths, frame, data_frame = TRUE, max_cells = m)
     expect_identical(unname(got), rep(want, length(paths)), info = paste(m, names(got)))
   }
-  # Each item of a sequence is its own frame: the limit is not summed.
-  seq <- c(frame, frame)
-  for (f in build_paths()[c("decode_seq", "read_seq", "read_seq_each")]) {
-    expect_no_error(f(seq, data_frame = TRUE, max_cells = 6))
+  # Each item of a sequence is its own frame: the limit is neither summed
+  # nor applied to the first item only (#108).
+  small <- cbor_encode(list(list(a = 1L), list(a = 2L)))      # 2 x 1
+  seq_paths <- build_paths()[c("decode_seq", "read_seq", "read_seq_each")]
+  for (m in 5:7) {
+    want <- if (m < 6) "zucbor_cell_limit" else "ok"
+    got <- path_outcomes(seq_paths, c(small, frame), data_frame = TRUE, max_cells = m)
+    expect_identical(unname(got), rep(want, 3), info = paste(m, names(got)))
+    got <- path_outcomes(seq_paths, c(frame, frame), data_frame = TRUE, max_cells = m)
+    expect_identical(unname(got), rep(want, 3), info = paste(m, names(got)))
   }
 })
 

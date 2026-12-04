@@ -81,3 +81,15 @@ test_that("a URL that cannot be opened is an I/O error, without a warning", {
     expect_identical(nrow(showConnections(all = TRUE)), before)
   }
 })
+
+test_that("a connection that has been closed is refused (#106)", {
+  path <- withr::local_tempfile(fileext = ".cbor")
+  writeBin(hex_raw("01"), path)
+  for (f in list(cbor_read, cbor_read_seq,
+                 function(file) cbor_read_seq(file, each = function(item) NULL))) {
+    con <- file(path)
+    close(con)
+    e <- expect_error(f(con), class = "zucbor_invalid_argument")
+    expect_identical(e$arg, "file")
+  }
+})

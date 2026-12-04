@@ -19,6 +19,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "zu_cbor.h"
 
@@ -61,6 +62,11 @@ typedef struct {
                                      * elements, which never become one */
     double max_cells;
     const int *row_kinds;           /* the value kinds of the last K_ROW built */
+    int stream;                     /* nonzero: a fault is returned, not raised */
+    SEXP out;                       /* zucbor_decode()'s result, fault in slot 0 */
+    SEXP memo;                      /* list(keys, hashes): converted-key hashes */
+    size_t memo_n;
+    uint64_t seed[2];               /* the converted-key hash's key, per call */
 } zu_builder;
 
 static SEXP build(zu_builder *b, CborValue *it, int *kind);
@@ -70,15 +76,17 @@ static size_t next_count(zu_builder *b, const uint8_t *at);
 
 /* ---- faults ---------------------------------------------------------------- */
 
-static void fail_build(zu_builder *b, const char *status, const char *detail, const uint8_t *at)
+/* Raises f with the user's call. In stream mode (cbor_read_seq(each =)) it
+ * is left in the result instead, and the R error only unwinds to
+ * zucbor_decode(), which returns it with the items built before it: R then
+ * hands those to `each` before raising it at its stream offset (#102). */
+static void raise_fault(zu_builder *b, const zu_fault *f)
 {
-    zu_fault f;
-    f.status = status;
-    f.detail = detail;
-    f.offset = at ? (double)(at - b->buf) : NA_REAL;
-    f.limit = NULL;
-    f.limit_value = NA_REAL;
-    SEXP fault = PROTECT(zu_fault_sexp(&f));
+    SEXP fault = PROTECT(zu_fault_sexp(f));
+    if (b->stream) {
+        SET_VECTOR_ELT(b->out, 0, fault);
+        Rf_error("zucbor: build fault");
+    }
     SEXP name = PROTECT(Rf_mkString("zucbor"));
     SEXP ns = PROTECT(R_FindNamespace(name));
     /* The call is data: quote it so evaluating the expression cannot run it. */
@@ -87,6 +95,17 @@ static void fail_build(zu_builder *b, const char *status, const char *detail, co
     Rf_eval(expr, ns);
     UNPROTECT(5);
     Rf_error("zucbor: zu_raise_fault() returned");
+}
+
+static void fail_build(zu_builder *b, const char *status, const char *detail, const uint8_t *at)
+{
+    zu_fault f;
+    f.status = status;
+    f.detail = detail;
+    f.offset = at ? (double)(at - b->buf) : NA_REAL;
+    f.limit = NULL;
+    f.limit_value = NA_REAL;
+    raise_fault(b, &f);
 }
 
 /* TinyCBOR failing on input the check accepted is a bug in zucbor. */
@@ -243,7 +262,10 @@ static double read_float(CborValue *it)
     default:
         cbor_value_get_double(it, &d);
     }
-    return d;
+    /* Every NaN is R's NaN: a payload whose low word is 1954 would
+     * otherwise be NA_real_ (#103, design section 6.1). A typed array keeps
+     * every bit instead, so that NA_real_ survives a round trip. */
+    return ISNAN(d) ? R_NaN : d;
 }
 
 static void advance(zu_builder *b, CborValue *it, const uint8_t *at)
@@ -986,14 +1008,7 @@ static void fail_cells(zu_builder *b, const uint8_t *at)
     f.offset = (double)(at - b->buf);
     f.limit = "max_cells";
     f.limit_value = b->max_cells;
-    SEXP fault = PROTECT(zu_fault_sexp(&f));
-    SEXP name = PROTECT(Rf_mkString("zucbor"));
-    SEXP ns = PROTECT(R_FindNamespace(name));
-    SEXP quoted = PROTECT(Rf_lang2(Rf_install("quote"), b->call));
-    SEXP expr = PROTECT(Rf_lang3(Rf_install("zu_raise_fault"), fault, quoted));
-    Rf_eval(expr, ns);
-    UNPROTECT(5);
-    Rf_error("zucbor: zu_raise_fault() returned");
+    raise_fault(b, &f);
 }
 
 /* Where name goes in an open-addressed table of cap slots (a power of two)
@@ -1092,186 +1107,440 @@ static SEXP build_frame(zu_builder *b, SEXP rows, const int *const *row_kinds,
 
 /* ---- maps ------------------------------------------------------------------------ */
 
-static int charsxp_cmp(const void *a, const void *b)
+/* The index of the earliest second occurrence of a name, or -1. R caches
+ * CHARSXPs, so equal UTF-8 names are the same pointer. The pointers are
+ * R's, not the input's, so qsort()'s worst case is not the adversary's to
+ * choose. */
+typedef struct {
+    SEXP s;
+    R_xlen_t i;
+} zu_named;
+
+static int named_cmp(const void *a, const void *b)
 {
-    SEXP x = *(const SEXP *) a, y = *(const SEXP *) b;
-    return x < y ? -1 : (x > y ? 1 : 0);
+    const zu_named *x = (const zu_named *) a, *y = (const zu_named *) b;
+    uintptr_t p = (uintptr_t) x->s, q = (uintptr_t) y->s;
+    if (p != q)
+        return p < q ? -1 : 1;
+    return x->i < y->i ? -1 : (x->i > y->i);
 }
 
-/* R caches CHARSXPs, so equal UTF-8 names are the same pointer. The
- * pointers are R's, not the input's, so qsort()'s worst case is not the
- * adversary's to choose. */
-static int any_duplicated(SEXP names, R_xlen_t n)
+static R_xlen_t first_duplicate(SEXP names, R_xlen_t n)
 {
     if (n < 2)
-        return 0;
-    SEXP *p = (SEXP *) R_alloc((size_t) n, sizeof(SEXP));
-    for (R_xlen_t i = 0; i < n; i++)
-        p[i] = STRING_ELT(names, i);
-    qsort(p, (size_t) n, sizeof(SEXP), charsxp_cmp);
+        return -1;
+    zu_named *p = (zu_named *) R_alloc((size_t) n, sizeof(zu_named));
+    for (R_xlen_t i = 0; i < n; i++) {
+        p[i].s = STRING_ELT(names, i);
+        p[i].i = i;
+    }
+    qsort(p, (size_t) n, sizeof(zu_named), named_cmp);
+    R_xlen_t found = -1;
     for (R_xlen_t i = 1; i < n; i++)
-        if (p[i] == p[i - 1])
-            return 1;
-    return 0;
+        if (p[i].s == p[i - 1].s && (i < 2 || p[i - 1].s != p[i - 2].s)
+            && (found < 0 || p[i].i < found))
+            found = p[i].i;
+    return found;
 }
 
 /* ---- keys that convert to one R value (#74) ---------------------------------
  *
  * The walk compares tagged and container keys by their encoding, but the
  * build converts some to plain R values: 1 and 2(h'01') both become 1L,
- * 0("1970-01-01T00:00:00Z") and 1(0) one POSIXct. So a map the walk passed
- * may hold two keys nothing can tell apart. Each non-text key gets a
- * fingerprint: its type, its data bit for bit, and the attributes the build
- * sets. Fingerprints are merge-sorted, O(n log n) on any input, and equal
- * neighbours confirmed with identical(), numbers compared as bits so that
- * 0 and -0 stay two keys (design section 6.5). */
+ * 0("1970-01-01T00:00:00Z") and 1(0) one POSIXct, null and undefined NULL.
+ * So a map the walk passed may hold two keys nothing can tell apart
+ * (design section 6.5). Two keys are one when they have the same type,
+ * length and data -- doubles bit for bit, except that every NaN other than
+ * NA is one value, as the walk has it -- and the same class, names, dim,
+ * dimnames, levels, tzone and row.names, the attributes the build sets.
+ *
+ * Each key gets a 64-bit SipHash-1-3 of exactly that, keyed per call, so
+ * which keys share a hash is not the input's to choose. Hashes are
+ * merge-sorted, O(n log n) on any input, and equal neighbours confirmed by
+ * same_key(). A key's subtree may be hashed again by every enclosing map,
+ * so the hashes of containers and long vectors are memoised for the whole
+ * call (#100): each object is hashed once, and nothing but the memo and
+ * the n hashes of the map at hand is held. */
 
 typedef struct {
-    uint8_t *p;
-    size_t len, cap;
-} zu_fpbuf;
+    uint64_t v0, v1, v2, v3;
+} zu_sip;
 
-typedef struct {
-    size_t off, len;
-    R_xlen_t index;
-} zu_fp;
+#define ZU_ROTL(x, r) (((x) << (r)) | ((x) >> (64 - (r))))
 
-static void fp_put(zu_fpbuf *f, const void *data, size_t n)
+static void sip_round(zu_sip *s)
 {
-    if (f->len + n > f->cap) {
-        size_t cap = f->cap ? f->cap : 256;
-        while (cap < f->len + n)
-            cap *= 2;
-        uint8_t *p = (uint8_t *) R_alloc(cap, 1);
-        if (f->len)
-            memcpy(p, f->p, f->len);
-        f->p = p;
-        f->cap = cap;
-    }
-    memcpy(f->p + f->len, data, n);
-    f->len += n;
+    s->v0 += s->v1; s->v1 = ZU_ROTL(s->v1, 13); s->v1 ^= s->v0; s->v0 = ZU_ROTL(s->v0, 32);
+    s->v2 += s->v3; s->v3 = ZU_ROTL(s->v3, 16); s->v3 ^= s->v2;
+    s->v0 += s->v3; s->v3 = ZU_ROTL(s->v3, 21); s->v3 ^= s->v0;
+    s->v2 += s->v1; s->v1 = ZU_ROTL(s->v1, 17); s->v1 ^= s->v2; s->v2 = ZU_ROTL(s->v2, 32);
 }
 
-static void fp_value(zu_fpbuf *f, SEXP x)
+static void sip_init(zu_sip *s, const uint64_t k[2])
 {
+    s->v0 = k[0] ^ UINT64_C(0x736f6d6570736575);
+    s->v1 = k[1] ^ UINT64_C(0x646f72616e646f6d);
+    s->v2 = k[0] ^ UINT64_C(0x6c7967656e657261);
+    s->v3 = k[1] ^ UINT64_C(0x7465646279746573);
+}
+
+static void sip_word(zu_sip *s, uint64_t m)
+{
+    s->v3 ^= m;
+    sip_round(s);
+    s->v0 ^= m;
+}
+
+/* Bytes as a length, then 8-byte words, the last zero-padded. */
+static void sip_bytes(zu_sip *s, const void *data, size_t n)
+{
+    const uint8_t *p = (const uint8_t *) data;
+    sip_word(s, (uint64_t) n);
+    for (; n >= 8; p += 8, n -= 8) {
+        uint64_t m;
+        memcpy(&m, p, 8);
+        sip_word(s, m);
+    }
+    if (n) {
+        uint64_t m = 0;
+        memcpy(&m, p, n);
+        sip_word(s, m);
+    }
+}
+
+static uint64_t sip_final(zu_sip *s)
+{
+    s->v2 ^= 0xff;
+    sip_round(s);
+    sip_round(s);
+    sip_round(s);
+    return s->v0 ^ s->v1 ^ s->v2 ^ s->v3;
+}
+
+/* A double as the comparison sees it: every NaN but NA is one value. */
+static uint64_t key_double_bits(double d)
+{
+    if (ISNAN(d))
+        d = R_IsNA(d) ? NA_REAL : R_NaN;
+    uint64_t u;
+    memcpy(&u, &d, sizeof u);
+    return u;
+}
+
+static const char *key_utf8(SEXP s)
+{
+    return Rf_getCharCE(s) == CE_LATIN1 ? Rf_translateCharUTF8(s) : CHAR(s);
+}
+
+#define ZU_KEY_ATTRS 7
+
+static SEXP key_attr_symbol(int i)
+{
+    switch (i) {
+    case 0: return R_ClassSymbol;
+    case 1: return R_NamesSymbol;
+    case 2: return R_DimSymbol;
+    case 3: return R_DimNamesSymbol;
+    case 4: return R_LevelsSymbol;
+    case 5: return Rf_install("tzone");
+    default: return R_RowNamesSymbol;
+    }
+}
+
+/* The memo: an open-addressed table keyed by the object, whose slots hold
+ * the objects themselves, so none is collected and its address reused while
+ * its hash is remembered. */
+static int memoised(SEXP x)
+{
+    switch (TYPEOF(x)) {
+    case VECSXP:
+        return 1;
+    case STRSXP:
+        return XLENGTH(x) > 8 || (XLENGTH(x) == 1 && LENGTH(STRING_ELT(x, 0)) > 64);
+    case LGLSXP: case INTSXP: case REALSXP: case CPLXSXP: case RAWSXP:
+        return XLENGTH(x) > 8;
+    default:
+        return 0;
+    }
+}
+
+static size_t memo_slot(SEXP tab, SEXP x)
+{
+    size_t mask = (size_t) XLENGTH(tab) - 1;
+    uint64_t h = (uint64_t)(uintptr_t) x * UINT64_C(0x9e3779b97f4a7c15);
+    size_t i = (size_t)(h >> 20) & mask;
+    while (VECTOR_ELT(tab, (R_xlen_t) i) != R_NilValue && VECTOR_ELT(tab, (R_xlen_t) i) != x)
+        i = (i + 1) & mask;
+    return i;
+}
+
+static int memo_get(zu_builder *b, SEXP x, uint64_t *h)
+{
+    SEXP tab = VECTOR_ELT(b->memo, 0);
+    if (tab == R_NilValue)
+        return 0;
+    size_t i = memo_slot(tab, x);
+    if (VECTOR_ELT(tab, (R_xlen_t) i) != x)
+        return 0;
+    memcpy(h, RAW(VECTOR_ELT(b->memo, 1)) + 8 * i, 8);
+    return 1;
+}
+
+static void memo_put(zu_builder *b, SEXP x, uint64_t h)
+{
+    SEXP tab = VECTOR_ELT(b->memo, 0);
+    size_t cap = tab == R_NilValue ? 0 : (size_t) XLENGTH(tab);
+    if (2 * (b->memo_n + 1) > cap) {
+        size_t ncap = cap ? 2 * cap : 256;
+        SEXP ntab = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t) ncap));
+        SEXP nh = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)(8 * ncap)));
+        for (size_t i = 0; i < cap; i++) {
+            SEXP y = VECTOR_ELT(tab, (R_xlen_t) i);
+            if (y == R_NilValue)
+                continue;
+            size_t j = memo_slot(ntab, y);
+            SET_VECTOR_ELT(ntab, (R_xlen_t) j, y);
+            memcpy(RAW(nh) + 8 * j, RAW(VECTOR_ELT(b->memo, 1)) + 8 * i, 8);
+        }
+        SET_VECTOR_ELT(b->memo, 0, ntab);
+        SET_VECTOR_ELT(b->memo, 1, nh);
+        UNPROTECT(2);
+        tab = ntab;
+    }
+    size_t i = memo_slot(tab, x);
+    SET_VECTOR_ELT(tab, (R_xlen_t) i, x);
+    memcpy(RAW(VECTOR_ELT(b->memo, 1)) + 8 * i, &h, 8);
+    b->memo_n++;
+}
+
+/* An attribute value is not memoised itself: getAttrib() may make a new
+ * one each time (compact row names), which the memo would keep alive. */
+static uint64_t key_hash(zu_builder *b, SEXP x, int memo)
+{
+    uint64_t h;
+    memo = memo && memoised(x);
+    if (memo && memo_get(b, x, &h))
+        return h;
+    zu_sip s;
+    sip_init(&s, b->seed);
     int type = TYPEOF(x);
-    fp_put(f, &type, sizeof type);
+    sip_word(&s, (uint64_t) type);
     R_xlen_t n = 0;
     switch (type) {
     case LGLSXP: case INTSXP: case REALSXP: case CPLXSXP: case RAWSXP:
     case STRSXP: case VECSXP:
         n = XLENGTH(x);
-        fp_put(f, &n, sizeof n);
+        sip_word(&s, (uint64_t) n);
         break;
     case NILSXP:
-        return;
+        return sip_final(&s);
     default:    /* a closure or environment from a tag handler: by identity */
-        fp_put(f, &x, sizeof x);
-        return;
+        sip_word(&s, (uint64_t)(uintptr_t) x);
+        return sip_final(&s);
     }
     switch (type) {
-    case LGLSXP: fp_put(f, LOGICAL(x), (size_t) n * sizeof(int)); break;
-    case INTSXP: fp_put(f, INTEGER(x), (size_t) n * sizeof(int)); break;
-    case REALSXP: fp_put(f, REAL(x), (size_t) n * sizeof(double)); break;
-    case CPLXSXP: fp_put(f, COMPLEX(x), (size_t) n * sizeof(Rcomplex)); break;
-    case RAWSXP: fp_put(f, RAW(x), (size_t) n); break;
+    case LGLSXP: sip_bytes(&s, LOGICAL(x), (size_t) n * sizeof(int)); break;
+    case INTSXP: sip_bytes(&s, INTEGER(x), (size_t) n * sizeof(int)); break;
+    case RAWSXP: sip_bytes(&s, RAW(x), (size_t) n); break;
+    case REALSXP:
+        for (R_xlen_t i = 0; i < n; i++)
+            sip_word(&s, key_double_bits(REAL(x)[i]));
+        break;
+    case CPLXSXP:
+        for (R_xlen_t i = 0; i < n; i++) {
+            sip_word(&s, key_double_bits(COMPLEX(x)[i].r));
+            sip_word(&s, key_double_bits(COMPLEX(x)[i].i));
+        }
+        break;
     case STRSXP:
         for (R_xlen_t i = 0; i < n; i++) {
-            SEXP s = STRING_ELT(x, i);
-            int len = s == NA_STRING ? -1 : LENGTH(s);
-            fp_put(f, &len, sizeof len);
-            if (len > 0)
-                fp_put(f, CHAR(s), (size_t) len);
+            SEXP c = STRING_ELT(x, i);
+            if (c == NA_STRING) {
+                sip_word(&s, UINT64_MAX);
+            } else {
+                const char *u = key_utf8(c);
+                sip_bytes(&s, u, strlen(u));
+            }
         }
         break;
     case VECSXP:
         for (R_xlen_t i = 0; i < n; i++)
-            fp_value(f, VECTOR_ELT(x, i));
+            sip_word(&s, key_hash(b, VECTOR_ELT(x, i), 1));
         break;
     }
-    SEXP attrs[] = {R_ClassSymbol, R_DimSymbol, R_NamesSymbol, R_LevelsSymbol, Rf_install("tzone")};
-    for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++) {
-        /* getAttrib() may allocate (names of a one-dimensional array), and
-         * fp_put() allocates, so the attribute is protected. */
-        SEXP a = PROTECT(Rf_getAttrib(x, attrs[i]));
-        fp_value(f, a);
+    for (int i = 0; i < ZU_KEY_ATTRS; i++) {
+        SEXP a = PROTECT(Rf_getAttrib(x, key_attr_symbol(i)));
+        if (a != R_NilValue) {
+            sip_word(&s, (uint64_t) i + 1);
+            sip_word(&s, key_hash(b, a, 0));
+        }
         UNPROTECT(1);
     }
+    h = sip_final(&s);
+    if (memo)
+        memo_put(b, x, h);
+    return h;
 }
 
-static int fp_cmp(const zu_fpbuf *f, const zu_fp *a, const zu_fp *b)
+/* Whether x and y are one key, as key_hash() sees them. */
+static int same_key(SEXP x, SEXP y)
 {
-    if (a->len != b->len)
-        return a->len < b->len ? -1 : 1;
-    int c = memcmp(f->p + a->off, f->p + b->off, a->len);
-    if (c)
-        return c;
-    return a->index < b->index ? -1 : (a->index > b->index);
+    if (x == y)
+        return 1;
+    int type = TYPEOF(x);
+    if (type != TYPEOF(y))
+        return 0;
+    R_xlen_t n = 0;
+    switch (type) {
+    case LGLSXP: case INTSXP: case REALSXP: case CPLXSXP: case RAWSXP:
+    case STRSXP: case VECSXP:
+        n = XLENGTH(x);
+        if (n != XLENGTH(y))
+            return 0;
+        break;
+    case NILSXP:
+        return 1;
+    default:
+        return 0;       /* by identity, as hashed */
+    }
+    switch (type) {
+    case LGLSXP:
+        if (n && memcmp(LOGICAL(x), LOGICAL(y), (size_t) n * sizeof(int)))
+            return 0;
+        break;
+    case INTSXP:
+        if (n && memcmp(INTEGER(x), INTEGER(y), (size_t) n * sizeof(int)))
+            return 0;
+        break;
+    case RAWSXP:
+        if (n && memcmp(RAW(x), RAW(y), (size_t) n))
+            return 0;
+        break;
+    case REALSXP:
+        for (R_xlen_t i = 0; i < n; i++)
+            if (key_double_bits(REAL(x)[i]) != key_double_bits(REAL(y)[i]))
+                return 0;
+        break;
+    case CPLXSXP:
+        for (R_xlen_t i = 0; i < n; i++)
+            if (key_double_bits(COMPLEX(x)[i].r) != key_double_bits(COMPLEX(y)[i].r)
+                || key_double_bits(COMPLEX(x)[i].i) != key_double_bits(COMPLEX(y)[i].i))
+                return 0;
+        break;
+    case STRSXP:
+        for (R_xlen_t i = 0; i < n; i++) {
+            SEXP c = STRING_ELT(x, i), d = STRING_ELT(y, i);
+            if (c == d)
+                continue;
+            if (c == NA_STRING || d == NA_STRING || strcmp(key_utf8(c), key_utf8(d)))
+                return 0;
+        }
+        break;
+    case VECSXP:
+        for (R_xlen_t i = 0; i < n; i++)
+            if (!same_key(VECTOR_ELT(x, i), VECTOR_ELT(y, i)))
+                return 0;
+        break;
+    }
+    for (int i = 0; i < ZU_KEY_ATTRS; i++) {
+        SEXP sym = key_attr_symbol(i);
+        SEXP a = PROTECT(Rf_getAttrib(x, sym));
+        SEXP c = PROTECT(Rf_getAttrib(y, sym));
+        int same = same_key(a, c);
+        UNPROTECT(2);
+        if (!same)
+            return 0;
+    }
+    return 1;
+}
+
+typedef struct {
+    uint64_t h;
+    R_xlen_t index;
+} zu_keyhash;
+
+static int keyhash_less(const zu_keyhash *a, const zu_keyhash *b)
+{
+    return a->h != b->h ? a->h < b->h : a->index < b->index;
 }
 
 /* Bottom-up merge sort, as the walk's sort_keys(): no input is quadratic. */
-static void fp_sort(const zu_fpbuf *f, zu_fp *a, R_xlen_t n)
+static void keyhash_sort(zu_keyhash *a, R_xlen_t n)
 {
-    zu_fp *tmp = (zu_fp *) R_alloc((size_t) n, sizeof(zu_fp));
-    zu_fp *src = a, *dst = tmp;
+    zu_keyhash *tmp = (zu_keyhash *) R_alloc((size_t) n, sizeof(zu_keyhash));
+    zu_keyhash *src = a, *dst = tmp;
     for (R_xlen_t width = 1; width < n; width *= 2) {
         for (R_xlen_t lo = 0; lo < n; lo += 2 * width) {
             R_xlen_t mid = lo + width < n ? lo + width : n;
             R_xlen_t hi = lo + 2 * width < n ? lo + 2 * width : n;
             R_xlen_t i = lo, j = mid, k = lo;
             while (i < mid && j < hi)
-                dst[k++] = fp_cmp(f, &src[j], &src[i]) < 0 ? src[j++] : src[i++];
+                dst[k++] = keyhash_less(&src[j], &src[i]) ? src[j++] : src[i++];
             while (i < mid)
                 dst[k++] = src[i++];
             while (j < hi)
                 dst[k++] = src[j++];
         }
-        zu_fp *t = src; src = dst; dst = t;
+        zu_keyhash *t = src; src = dst; dst = t;
     }
     if (src != a)
-        memcpy(a, src, (size_t) n * sizeof(zu_fp));
+        memcpy(a, src, (size_t) n * sizeof(zu_keyhash));
 }
 
-/* The index of the later key of the earliest-ending pair of keys R cannot
- * tell apart, or -1. Keys that are text were checked by the walk, but are
- * included: a converted key may equal one. */
-static R_xlen_t converted_collision(SEXP keys, R_xlen_t n)
+/* The index of the earliest second occurrence of a key, or -1. Keys that
+ * are text were checked by the walk, but are included: a converted key may
+ * equal one. Scratch is released before returning. */
+static R_xlen_t converted_collision(zu_builder *b, SEXP keys, R_xlen_t n)
 {
-    zu_fpbuf f = {NULL, 0, 0};
-    zu_fp *fp = (zu_fp *) R_alloc((size_t) n, sizeof(zu_fp));
+    const void *vmax = vmaxget();
+    zu_keyhash *kh = (zu_keyhash *) R_alloc((size_t) n, sizeof(zu_keyhash));
     for (R_xlen_t i = 0; i < n; i++) {
-        fp[i].off = f.len;
-        fp_value(&f, VECTOR_ELT(keys, i));
-        fp[i].len = f.len - fp[i].off;
-        fp[i].index = i;
+        kh[i].h = key_hash(b, VECTOR_ELT(keys, i), 1);
+        kh[i].index = i;
     }
-    fp_sort(&f, fp, n);
+    keyhash_sort(kh, n);
     R_xlen_t found = -1;
-    const int bits = 1 | 2 | 16;    /* num.eq = FALSE, single.NA = FALSE */
     for (R_xlen_t s = 0; s < n;) {
         R_xlen_t e = s + 1;
-        while (e < n && fp[e].len == fp[s].len
-               && memcmp(f.p + fp[e].off, f.p + fp[s].off, fp[s].len) == 0)
+        while (e < n && kh[e].h == kh[s].h)
             e++;
-        /* A run is in input order, so the first key identical to one
-         * before it is the run's earliest second occurrence. Decoded keys
-         * with equal fingerprints are identical, and the scan stops at
-         * once; only a tag handler's value, with attributes the fingerprint
-         * leaves out, can make it look further. */
-        for (R_xlen_t b = s + 1; b < e; b++) {
-            R_xlen_t a = s;
-            while (a < b && !R_compute_identical(VECTOR_ELT(keys, fp[a].index),
-                                                 VECTOR_ELT(keys, fp[b].index), bits))
-                a++;
-            if (a < b) {
-                if (found < 0 || fp[b].index < found)
-                    found = fp[b].index;
+        /* A run is in input order, so the first key equal to one before it
+         * is the run's earliest second occurrence. Keys in a run are equal
+         * but for a hash collision, which the input cannot aim at, so the
+         * scan stops at once. */
+        for (R_xlen_t j = s + 1; j < e; j++) {
+            R_xlen_t i = s;
+            while (i < j && !same_key(VECTOR_ELT(keys, kh[i].index), VECTOR_ELT(keys, kh[j].index)))
+                i++;
+            if (i < j) {
+                if (found < 0 || kh[j].index < found)
+                    found = kh[j].index;
                 break;
             }
         }
         s = e;
     }
+    vmaxset(vmax);
     return found;
+}
+
+/* Where the map at `map` (positioned on it) has its key number i: found
+ * again only when a fault needs it, so no map keeps its key offsets. */
+static const uint8_t *key_offset(zu_builder *b, const CborValue *map, R_xlen_t i)
+{
+    CborValue m = *map, child;
+    const uint8_t *at = cbor_value_get_next_byte(&m);
+    CborError err = cbor_value_enter_container(&m, &child);
+    /* TinyCBOR reads a tag as an item of its own: skip it with its content. */
+    for (R_xlen_t k = 0; !err && k < 2 * i; k++) {
+        if (cbor_value_is_tag(&child))
+            err = cbor_value_skip_tag(&child);
+        if (!err)
+            err = cbor_value_advance(&child);
+    }
+    if (err)
+        internal(b, err, at);
+    return cbor_value_get_next_byte(&child);
 }
 
 static SEXP make_map(SEXP keys, SEXP values)
@@ -1287,6 +1556,7 @@ static SEXP make_map(SEXP keys, SEXP values)
 
 static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
 {
+    const CborValue map = *it;
     const uint8_t *at = cbor_value_get_next_byte(it);
     R_xlen_t n = (R_xlen_t) next_count(b, at);
     SEXP values = PROTECT(Rf_allocVector(VECSXP, n));
@@ -1299,11 +1569,11 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
     PROTECT_WITH_INDEX(keys, &keys_ix);
     int faithful = b->map_keys != KEYS_MAP;
     int all_text = 1;           /* no key was stringified */
-    /* A key the walk compared by its encoding, or an integer that became a
-     * double, may equal another once built (#74): only then is it checked. */
+    /* A key that may equal another once built (#74): one the walk compared
+     * by its encoding (a tag or a container), one that converts to a value
+     * another kind of key also gives (null and undefined are both NULL), or
+     * an integer that became a double. Only then is the map checked. */
     int may_collide = 0;
-    const uint8_t **key_offsets = b->duplicate_keys || b->map_keys == KEYS_STRING ? NULL
-        : (const uint8_t **) R_alloc((size_t) n + 1, sizeof(uint8_t *));
     int *value_kinds = b->data_frame ? (int *) R_alloc((size_t) n + 1, sizeof(int)) : NULL;
     CborValue child;
     int key_kind, value_kind;
@@ -1312,8 +1582,6 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
         internal(b, err, at);
     for (R_xlen_t i = 0; i < n; i++) {
         const uint8_t *key_start = cbor_value_get_next_byte(&child);
-        if (key_offsets)
-            key_offsets[i] = key_start;
         if (keys == R_NilValue && b->map_keys != KEYS_MAP && cbor_value_is_text_string(&child)) {
             size_t len;
             if (++b->items % ZU_INTERRUPT_EVERY == 0)
@@ -1333,9 +1601,17 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
             CborType key_type = cbor_value_get_type(&child);
             SEXP key = build(b, &child, &key_kind);
             SET_VECTOR_ELT(keys, i, key);
-            if (key_type == CborTagType || key_type == CborArrayType || key_type == CborMapType
-                || (key_type == CborIntegerType && TYPEOF(key) == REALSXP))
+            switch (key_type) {
+            case CborTextStringType: case CborByteStringType: case CborBooleanType:
+            case CborSimpleType: case CborHalfFloatType: case CborFloatType: case CborDoubleType:
+                break;      /* one to one with what the walk compared */
+            case CborIntegerType:
+                if (TYPEOF(key) == REALSXP)
+                    may_collide = 1;
+                break;
+            default:
                 may_collide = 1;
+            }
             if (key_kind == K_STR) {
                 SET_STRING_ELT(names, i, STRING_ELT(key, 0));
                 if (LENGTH(STRING_ELT(key, 0)) == 0)
@@ -1362,10 +1638,20 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
         /* Stringifying may make distinct keys equal: "1" and 1 both become
          * the name "1". That is refused whatever duplicate_keys says, since
          * a named list cannot say which entry was which (design 6.4). */
-        if (any_duplicated(names, n))
-            fail_build(b, ZU_ERR_KEY_COLLISION, "once keys are stringified", at);
-    } else if (faithful && b->duplicate_keys && any_duplicated(names, n)) {
-        faithful = 0;
+        R_xlen_t dup = first_duplicate(names, n);
+        if (dup >= 0)
+            fail_build(b, ZU_ERR_KEY_COLLISION, "once keys are stringified", key_offset(b, &map, dup));
+    } else if (faithful && (b->duplicate_keys || may_collide)) {
+        /* Text keys the walk did not compare as text, such as 55799("a"),
+         * may repeat a name (#99): a cbor_map under duplicate_keys = TRUE,
+         * refused otherwise, never a list with repeated names. */
+        R_xlen_t dup = first_duplicate(names, n);
+        if (dup >= 0) {
+            if (!b->duplicate_keys)
+                fail_build(b, ZU_ERR_KEY_COLLISION, "once keys are converted to R values",
+                           key_offset(b, &map, dup));
+            faithful = 0;
+        }
     }
 
     SEXP out;
@@ -1385,10 +1671,11 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
             for (R_xlen_t k = 0; k < n; k++)
                 SET_VECTOR_ELT(keys, k, Rf_ScalarString(STRING_ELT(names, k)));
         }
-        if (key_offsets && may_collide && n > 1) {
-            R_xlen_t dup = converted_collision(keys, n);
+        if (!b->duplicate_keys && may_collide && n > 1) {
+            R_xlen_t dup = converted_collision(b, keys, n);
             if (dup >= 0)
-                fail_build(b, ZU_ERR_KEY_COLLISION, "once keys are converted to R values", key_offsets[dup]);
+                fail_build(b, ZU_ERR_KEY_COLLISION, "once keys are converted to R values",
+                           key_offset(b, &map, dup));
         }
         out = make_map(keys, values);
     }
@@ -1468,14 +1755,64 @@ static SEXP build(zu_builder *b, CborValue *it, int *kind)
 
 /* ---- entry point ------------------------------------------------------------------- */
 
+/* The converted-key hash's key: different on every call and every run, so
+ * that the input cannot know which keys share a hash. Not secret against
+ * a local attacker, which is not the threat (design section 6.5). */
+static uint64_t splitmix(uint64_t *x)
+{
+    uint64_t z = (*x += UINT64_C(0x9e3779b97f4a7c15));
+    z = (z ^ (z >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)) * UINT64_C(0x94d049bb133111eb);
+    return z ^ (z >> 31);
+}
+
+static void zu_seed(zu_builder *b, SEXP x)
+{
+    uint64_t z = (uint64_t) time(NULL) ^ ((uint64_t) clock() << 32)
+        ^ (uint64_t)(uintptr_t) b ^ ((uint64_t)(uintptr_t) RAW(x) << 7);
+    b->seed[0] = splitmix(&z);
+    b->seed[1] = splitmix(&z);
+}
+
+typedef struct {
+    zu_builder *b;
+    const uint8_t *buf;
+    size_t len, n, built, pos;
+    SEXP items;
+} zu_items;
+
+static SEXP build_items(void *data)
+{
+    zu_items *st = (zu_items *) data;
+    for (; st->built < st->n; st->built++) {
+        CborParser parser;
+        CborValue it;
+        int kind;
+        cbor_parser_init(st->buf + st->pos, st->len - st->pos, 0, &parser, &it);
+        SET_VECTOR_ELT(st->items, (R_xlen_t) st->built, build(st->b, &it, &kind));
+        st->pos = (size_t)(cbor_value_get_next_byte(&it) - st->buf);
+    }
+    return R_NilValue;
+}
+
+static SEXP stream_error(SEXP cond, void *data)
+{
+    (void) data;
+    return cond;
+}
+
 /* opts: mode (0 one item, 1 a sequence, 2 a prefix, 3 a stream: the
  * complete items a sequence read so far starts with), deterministic,
  * duplicate_keys, max_depth, simplify, map_keys, tags, big_integers,
  * data_frame (integer codes, validated in R); max_items is
  * c(max_items, max_cells). handlers
  * are the caller's tag handlers, or NULL.
- * Returns list(fault, value, consumed): a check-phase fault is returned for R to
- * raise with the user's call; a build-phase one is raised from here. */
+ * Returns list(fault, value, consumed, condition): a check-phase fault is
+ * returned for R to raise with the user's call; a build-phase one is raised
+ * from here, except in stream mode. There the items built before it are
+ * returned with it, and consumed is where the item it is in starts; any
+ * other error while building (a tag handler's) is returned likewise as the
+ * condition, for R to signal again once `each` has seen those items. */
 SEXP zucbor_decode(SEXP x, SEXP opts, SEXP max_items, SEXP call, SEXP handlers)
 {
     if (TYPEOF(x) != RAWSXP || TYPEOF(opts) != INTSXP || XLENGTH(opts) != 9
@@ -1509,7 +1846,7 @@ SEXP zucbor_decode(SEXP x, SEXP opts, SEXP max_items, SEXP call, SEXP handlers)
     size_t len = (size_t) XLENGTH(x);
     zu_plan plan;
     zu_fault fault;
-    SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, 4));
     if (zu_check(buf, len, &opt, &plan, &fault)) {
         SET_VECTOR_ELT(out, 0, zu_fault_sexp(&fault));
         UNPROTECT(1);
@@ -1528,6 +1865,10 @@ SEXP zucbor_decode(SEXP x, SEXP opts, SEXP max_items, SEXP call, SEXP handlers)
     b.data_frame = o[8];
     b.max_cells = mc;
     b.call = call;
+    b.out = out;
+    b.stream = opt.stream;
+    b.memo = PROTECT(Rf_allocVector(VECSXP, 2));
+    zu_seed(&b, x);
     if (handlers != R_NilValue) {
         b.handler_tags = REAL(VECTOR_ELT(handlers, 0));
         b.n_handlers = XLENGTH(VECTOR_ELT(handlers, 0));
@@ -1543,20 +1884,31 @@ SEXP zucbor_decode(SEXP x, SEXP opts, SEXP max_items, SEXP call, SEXP handlers)
         SET_VECTOR_ELT(out, 1, build(&b, &it, &kind));
         SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double) plan.consumed));
     } else {
+        zu_items st = {&b, buf, len, plan.n_items, 0, 0, R_NilValue};
         SEXP items = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t) plan.n_items));
         SET_VECTOR_ELT(out, 1, items);
-        size_t pos = 0;
-        for (size_t i = 0; i < plan.n_items; i++) {
-            CborParser parser;
-            CborValue it;
-            int kind;
-            cbor_parser_init(buf + pos, len - pos, 0, &parser, &it);
-            SET_VECTOR_ELT(items, (R_xlen_t) i, build(&b, &it, &kind));
-            pos = (size_t)(cbor_value_get_next_byte(&it) - buf);
+        st.items = items;
+        if (opt.stream) {
+            SEXP cond = PROTECT(R_tryCatchError(build_items, &st, stream_error, &b));
+            if (cond != R_NilValue) {
+                /* Only the items before the one that failed. */
+                SEXP done = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t) st.built));
+                for (size_t i = 0; i < st.built; i++)
+                    SET_VECTOR_ELT(done, (R_xlen_t) i, VECTOR_ELT(items, (R_xlen_t) i));
+                SET_VECTOR_ELT(out, 1, done);
+                SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double) st.pos));
+                if (VECTOR_ELT(out, 0) == R_NilValue)
+                    SET_VECTOR_ELT(out, 3, cond);
+                UNPROTECT(5);
+                return out;
+            }
+            UNPROTECT(1);
+        } else {
+            build_items(&st);
         }
         SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double) plan.consumed));
         UNPROTECT(1);
     }
-    UNPROTECT(1);
+    UNPROTECT(2);
     return out;
 }

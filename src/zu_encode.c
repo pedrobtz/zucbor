@@ -1048,10 +1048,14 @@ SEXP zucbor_encode(SEXP x, SEXP opts, SEXP call, SEXP ns)
 
     R_xlen_t items = sequence ? XLENGTH(x) : 1;
     const uint8_t describe[] = {0xd9, 0xd9, 0xf7};
+    /* Tag 55799 is level 1, as the decoder counts every tag (#75), so the
+     * item it wraps starts one level down. */
     for (R_xlen_t i = 0; i < items; i++) {
-        if (self_describe)
+        if (self_describe) {
+            check_depth(&e, 1);
             put(&e, describe, 3);
-        encode(&e, sequence ? VECTOR_ELT(x, i) : x, 1);
+        }
+        encode(&e, sequence ? VECTOR_ELT(x, i) : x, self_describe ? 2 : 1);
     }
     if (e.pos > (size_t) R_XLEN_T_MAX)
         fail_encode(&e, ZU_ERR_INVALID_VALUE, "the encoding is longer than an R vector can be");

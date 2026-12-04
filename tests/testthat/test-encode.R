@@ -257,14 +257,31 @@ test_that("the encoder charges depth as the decoder does", {
   leaves <- list(1L, as.POSIXct(0, origin = "1970-01-01", tz = "UTC"), cbor_tag(6, 1L),
                  c(a = 1L), cbor_map(list(1L), list(2L)), cbor_bigint("18446744073709551616"))
   for (leaf in leaves) {
-    for (d in 1:4) {
+    for (d in 0:4) {
       x <- nest(d, leaf)
-      bytes <- tryCatch(cbor_encode(x, max_depth = 4), zucbor_depth_limit = function(e) NULL)
-      decodable <- cbor_validate(cbor_encode(x, max_depth = 20), max_depth = 4)
-      # Encodes at max_depth exactly when it decodes at max_depth.
-      expect_identical(!is.null(bytes), decodable, info = paste(class(leaf)[1], d))
+      # Tag 55799 is a level, as every tag is (#75).
+      for (sd in c(FALSE, TRUE)) {
+        info <- paste(class(leaf)[1], d, sd)
+        bytes <- tryCatch(cbor_encode(x, self_describe = sd, max_depth = 4),
+                          zucbor_depth_limit = function(e) NULL)
+        decodable <- cbor_validate(cbor_encode(x, self_describe = sd, max_depth = 20), max_depth = 4)
+        # Encodes at max_depth exactly when it decodes at max_depth.
+        expect_identical(!is.null(bytes), decodable, info = info)
+        seq <- tryCatch(cbor_encode_seq(list(1L, x), self_describe = sd, max_depth = 4),
+                        zucbor_depth_limit = function(e) NULL)
+        expect_identical(!is.null(seq), decodable, info = paste(info, "seq"))
+      }
     }
   }
+  # At the ceiling: what encodes at 1023 decodes at 1023.
+  deep <- nest(1022, 1L)
+  expect_true(cbor_validate(cbor_encode(deep, max_depth = 1023), max_depth = 1023))
+  b <- tryCatch(cbor_encode(deep, self_describe = TRUE, max_depth = 1023),
+                zucbor_depth_limit = function(e) NULL)
+  expect_false(is.null(b))
+  expect_true(cbor_validate(b, max_depth = 1023))
+  expect_error(cbor_encode(nest(1023, 1L), self_describe = TRUE, max_depth = 1023),
+               class = "zucbor_depth_limit")
   e <- expect_error(cbor_encode(nest(300, 1L)), class = "zucbor_depth_limit")
   expect_identical(e$limit, "max_depth")
 })

@@ -1115,6 +1115,165 @@ static int any_duplicated(SEXP names, R_xlen_t n)
     return 0;
 }
 
+/* ---- keys that convert to one R value (#74) ---------------------------------
+ *
+ * The walk compares tagged and container keys by their encoding, but the
+ * build converts some to plain R values: 1 and 2(h'01') both become 1L,
+ * 0("1970-01-01T00:00:00Z") and 1(0) one POSIXct. So a map the walk passed
+ * may hold two keys nothing can tell apart. Each non-text key gets a
+ * fingerprint: its type, its data bit for bit, and the attributes the build
+ * sets. Fingerprints are merge-sorted, O(n log n) on any input, and equal
+ * neighbours confirmed with identical(), numbers compared as bits so that
+ * 0 and -0 stay two keys (design section 6.5). */
+
+typedef struct {
+    uint8_t *p;
+    size_t len, cap;
+} zu_fpbuf;
+
+typedef struct {
+    size_t off, len;
+    R_xlen_t index;
+} zu_fp;
+
+static void fp_put(zu_fpbuf *f, const void *data, size_t n)
+{
+    if (f->len + n > f->cap) {
+        size_t cap = f->cap ? f->cap : 256;
+        while (cap < f->len + n)
+            cap *= 2;
+        uint8_t *p = (uint8_t *) R_alloc(cap, 1);
+        if (f->len)
+            memcpy(p, f->p, f->len);
+        f->p = p;
+        f->cap = cap;
+    }
+    memcpy(f->p + f->len, data, n);
+    f->len += n;
+}
+
+static void fp_value(zu_fpbuf *f, SEXP x)
+{
+    int type = TYPEOF(x);
+    fp_put(f, &type, sizeof type);
+    R_xlen_t n = 0;
+    switch (type) {
+    case LGLSXP: case INTSXP: case REALSXP: case CPLXSXP: case RAWSXP:
+    case STRSXP: case VECSXP:
+        n = XLENGTH(x);
+        fp_put(f, &n, sizeof n);
+        break;
+    case NILSXP:
+        return;
+    default:    /* a closure or environment from a tag handler: by identity */
+        fp_put(f, &x, sizeof x);
+        return;
+    }
+    switch (type) {
+    case LGLSXP: fp_put(f, LOGICAL(x), (size_t) n * sizeof(int)); break;
+    case INTSXP: fp_put(f, INTEGER(x), (size_t) n * sizeof(int)); break;
+    case REALSXP: fp_put(f, REAL(x), (size_t) n * sizeof(double)); break;
+    case CPLXSXP: fp_put(f, COMPLEX(x), (size_t) n * sizeof(Rcomplex)); break;
+    case RAWSXP: fp_put(f, RAW(x), (size_t) n); break;
+    case STRSXP:
+        for (R_xlen_t i = 0; i < n; i++) {
+            SEXP s = STRING_ELT(x, i);
+            int len = s == NA_STRING ? -1 : LENGTH(s);
+            fp_put(f, &len, sizeof len);
+            if (len > 0)
+                fp_put(f, CHAR(s), (size_t) len);
+        }
+        break;
+    case VECSXP:
+        for (R_xlen_t i = 0; i < n; i++)
+            fp_value(f, VECTOR_ELT(x, i));
+        break;
+    }
+    SEXP attrs[] = {R_ClassSymbol, R_DimSymbol, R_NamesSymbol, R_LevelsSymbol, Rf_install("tzone")};
+    for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++) {
+        /* getAttrib() may allocate (names of a one-dimensional array), and
+         * fp_put() allocates, so the attribute is protected. */
+        SEXP a = PROTECT(Rf_getAttrib(x, attrs[i]));
+        fp_value(f, a);
+        UNPROTECT(1);
+    }
+}
+
+static int fp_cmp(const zu_fpbuf *f, const zu_fp *a, const zu_fp *b)
+{
+    if (a->len != b->len)
+        return a->len < b->len ? -1 : 1;
+    int c = memcmp(f->p + a->off, f->p + b->off, a->len);
+    if (c)
+        return c;
+    return a->index < b->index ? -1 : (a->index > b->index);
+}
+
+/* Bottom-up merge sort, as the walk's sort_keys(): no input is quadratic. */
+static void fp_sort(const zu_fpbuf *f, zu_fp *a, R_xlen_t n)
+{
+    zu_fp *tmp = (zu_fp *) R_alloc((size_t) n, sizeof(zu_fp));
+    zu_fp *src = a, *dst = tmp;
+    for (R_xlen_t width = 1; width < n; width *= 2) {
+        for (R_xlen_t lo = 0; lo < n; lo += 2 * width) {
+            R_xlen_t mid = lo + width < n ? lo + width : n;
+            R_xlen_t hi = lo + 2 * width < n ? lo + 2 * width : n;
+            R_xlen_t i = lo, j = mid, k = lo;
+            while (i < mid && j < hi)
+                dst[k++] = fp_cmp(f, &src[j], &src[i]) < 0 ? src[j++] : src[i++];
+            while (i < mid)
+                dst[k++] = src[i++];
+            while (j < hi)
+                dst[k++] = src[j++];
+        }
+        zu_fp *t = src; src = dst; dst = t;
+    }
+    if (src != a)
+        memcpy(a, src, (size_t) n * sizeof(zu_fp));
+}
+
+/* The index of the later key of the earliest-ending pair of keys R cannot
+ * tell apart, or -1. Keys that are text were checked by the walk, but are
+ * included: a converted key may equal one. */
+static R_xlen_t converted_collision(SEXP keys, R_xlen_t n)
+{
+    zu_fpbuf f = {NULL, 0, 0};
+    zu_fp *fp = (zu_fp *) R_alloc((size_t) n, sizeof(zu_fp));
+    for (R_xlen_t i = 0; i < n; i++) {
+        fp[i].off = f.len;
+        fp_value(&f, VECTOR_ELT(keys, i));
+        fp[i].len = f.len - fp[i].off;
+        fp[i].index = i;
+    }
+    fp_sort(&f, fp, n);
+    R_xlen_t found = -1;
+    const int bits = 1 | 2 | 16;    /* num.eq = FALSE, single.NA = FALSE */
+    for (R_xlen_t s = 0; s < n;) {
+        R_xlen_t e = s + 1;
+        while (e < n && fp[e].len == fp[s].len
+               && memcmp(f.p + fp[e].off, f.p + fp[s].off, fp[s].len) == 0)
+            e++;
+        /* A run is in input order, so the first key identical to one
+         * before it is the run's earliest second occurrence. Decoded keys
+         * with equal fingerprints are identical, and the scan stops at
+         * once; only a tag handler's value, with attributes the fingerprint
+         * leaves out, can make it look further. */
+        for (R_xlen_t b = s + 1; b < e; b++) {
+            R_xlen_t a = s;
+            while (a < b && !R_compute_identical(VECTOR_ELT(keys, fp[a].index),
+                                                 VECTOR_ELT(keys, fp[b].index), bits))
+                a++;
+            if (a < b) {
+                if (found < 0 || fp[b].index < found)
+                    found = fp[b].index;
+                break;
+            }
+        }
+        s = e;
+    }
+    return found;
+}
+
 static SEXP make_map(SEXP keys, SEXP values)
 {
     const char *names[] = {"keys", "values", ""};
@@ -1140,6 +1299,11 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
     PROTECT_WITH_INDEX(keys, &keys_ix);
     int faithful = b->map_keys != KEYS_MAP;
     int all_text = 1;           /* no key was stringified */
+    /* A key the walk compared by its encoding, or an integer that became a
+     * double, may equal another once built (#74): only then is it checked. */
+    int may_collide = 0;
+    const uint8_t **key_offsets = b->duplicate_keys || b->map_keys == KEYS_STRING ? NULL
+        : (const uint8_t **) R_alloc((size_t) n + 1, sizeof(uint8_t *));
     int *value_kinds = b->data_frame ? (int *) R_alloc((size_t) n + 1, sizeof(int)) : NULL;
     CborValue child;
     int key_kind, value_kind;
@@ -1148,6 +1312,8 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
         internal(b, err, at);
     for (R_xlen_t i = 0; i < n; i++) {
         const uint8_t *key_start = cbor_value_get_next_byte(&child);
+        if (key_offsets)
+            key_offsets[i] = key_start;
         if (keys == R_NilValue && b->map_keys != KEYS_MAP && cbor_value_is_text_string(&child)) {
             size_t len;
             if (++b->items % ZU_INTERRUPT_EVERY == 0)
@@ -1164,8 +1330,12 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
                     SET_VECTOR_ELT(keys, k, Rf_ScalarString(STRING_ELT(names, k)));
             }
             CborValue key_at = child;
+            CborType key_type = cbor_value_get_type(&child);
             SEXP key = build(b, &child, &key_kind);
             SET_VECTOR_ELT(keys, i, key);
+            if (key_type == CborTagType || key_type == CborArrayType || key_type == CborMapType
+                || (key_type == CborIntegerType && TYPEOF(key) == REALSXP))
+                may_collide = 1;
             if (key_kind == K_STR) {
                 SET_STRING_ELT(names, i, STRING_ELT(key, 0));
                 if (LENGTH(STRING_ELT(key, 0)) == 0)
@@ -1193,7 +1363,7 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
          * the name "1". That is refused whatever duplicate_keys says, since
          * a named list cannot say which entry was which (design 6.4). */
         if (any_duplicated(names, n))
-            fail_build(b, ZU_ERR_KEY_COLLISION, NULL, at);
+            fail_build(b, ZU_ERR_KEY_COLLISION, "once keys are stringified", at);
     } else if (faithful && b->duplicate_keys && any_duplicated(names, n)) {
         faithful = 0;
     }
@@ -1214,6 +1384,11 @@ static SEXP build_map(zu_builder *b, CborValue *it, int *kind)
             REPROTECT(keys, keys_ix);
             for (R_xlen_t k = 0; k < n; k++)
                 SET_VECTOR_ELT(keys, k, Rf_ScalarString(STRING_ELT(names, k)));
+        }
+        if (key_offsets && may_collide && n > 1) {
+            R_xlen_t dup = converted_collision(keys, n);
+            if (dup >= 0)
+                fail_build(b, ZU_ERR_KEY_COLLISION, "once keys are converted to R values", key_offsets[dup]);
         }
         out = make_map(keys, values);
     }

@@ -1889,7 +1889,7 @@ SEXP zucbor_decode(SEXP x, SEXP opts, SEXP max_items, SEXP call, SEXP handlers)
         SET_VECTOR_ELT(out, 1, items);
         st.items = items;
         if (opt.stream) {
-            SEXP cond = R_tryCatchError(build_items, &st, stream_error, &b);
+            SEXP cond = PROTECT(R_tryCatchError(build_items, &st, stream_error, &b));
             if (cond != R_NilValue) {
                 /* Only the items before the one that failed. */
                 SEXP done = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t) st.built));
@@ -1899,9 +1899,10 @@ SEXP zucbor_decode(SEXP x, SEXP opts, SEXP max_items, SEXP call, SEXP handlers)
                 SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double) st.pos));
                 if (VECTOR_ELT(out, 0) == R_NilValue)
                     SET_VECTOR_ELT(out, 3, cond);
-                UNPROTECT(4);
+                UNPROTECT(5);
                 return out;
             }
+            UNPROTECT(1);
         } else {
             build_items(&st);
         }

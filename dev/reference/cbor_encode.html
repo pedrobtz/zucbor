@@ -93,7 +93,8 @@ single text strings.</p></dd>
 
 <dt id="arg-self-describe">self_describe<a class="anchor" aria-label="anchor" href="#arg-self-describe"></a></dt>
 <dd><p>If <code>TRUE</code>, prefix each item with the self-describe
-tag 55799 (<code>d9 d9 f7</code>), which marks bytes as CBOR.</p></dd>
+tag 55799 (<code>d9 d9 f7</code>), which marks bytes as CBOR. Like any tag, it
+counts as one level of <code>max_depth</code>.</p></dd>
 
 
 <dt id="arg-max-depth">max_depth<a class="anchor" aria-label="anchor" href="#arg-max-depth"></a></dt>

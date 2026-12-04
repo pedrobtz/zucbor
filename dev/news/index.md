@@ -2,6 +2,26 @@
 
 ## zucbor (development version)
 
+- With `duplicate_keys = FALSE`, the default, the decoders now refuse a
+  map two of whose keys become the same R value once converted: `1` and
+  the bignum `2(h'01')`, a tag 0 and a tag 1 for one instant, `[1]` and
+  `[0x1801]`. Such a map passed the duplicate-key check, which compares
+  tagged and container keys by their encoding, and gave a `cbor_map`
+  that
+  [`cbor_encode()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_encode.md)
+  refused. It is a `zucbor_duplicate_key` with status
+  `"ZU_ERR_KEY_COLLISION"`.
+  [`cbor_validate()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_validate.md),
+  which converts nothing, still accepts it
+  ([\#74](https://github.com/pedrobtz/zucbor/issues/74)).
+
+- `cbor_encode(self_describe = TRUE)` did not count tag 55799 toward
+  `max_depth`, so it could write bytes that
+  [`cbor_decode()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_decode.md)
+  refuses at the same `max_depth`; at 1023 levels, at any. The tag is
+  now a level, as the decoder counts it
+  ([\#75](https://github.com/pedrobtz/zucbor/issues/75)).
+
 - The shared object exports only `R_init_zucbor`, so TinyCBOR’s `cbor_*`
   functions and zucbor’s internal ones can no longer clash with another
   package’s ([\#52](https://github.com/pedrobtz/zucbor/issues/52)).

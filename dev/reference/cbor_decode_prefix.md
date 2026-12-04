@@ -63,11 +63,13 @@ cbor_decode_prefix(
   by
   [`cbor_validate()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_validate.md).
   So is a map two of whose keys become the same R value once converted,
-  such as `1` and the bignum `2(h'01')`, or a tag 0 and a tag 1 for the
-  same instant; that is a `zucbor_duplicate_key` with status
-  `"ZU_ERR_KEY_COLLISION"`, which
+  such as `1` and the bignum `2(h'01')`, a tag 0 and a tag 1 for the
+  same instant, or `null` and `undefined`. That is a
+  `zucbor_duplicate_key` with status `"ZU_ERR_KEY_COLLISION"`, at the
+  second key.
   [`cbor_validate()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_validate.md)
-  cannot report, since it converts nothing.
+  cannot report it, since it converts nothing. If `TRUE`, such a map is
+  accepted and decodes as a `cbor_map`, keeping every entry.
 
 - deterministic:
 

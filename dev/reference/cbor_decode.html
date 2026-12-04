@@ -127,9 +127,11 @@ double cannot hold exactly: <code>"bigint"</code> returns a <code>cbor_bigint</c
 <dd><p>If <code>FALSE</code> (the default), a map with the same key
 twice is refused, as by <code><a href="cbor_validate.html">cbor_validate()</a></code>. So is a map two of whose keys
 become the same R value once converted, such as <code>1</code> and the bignum
-<code>2(h'01')</code>, or a tag 0 and a tag 1 for the same instant; that is a
-<code>zucbor_duplicate_key</code> with status <code>"ZU_ERR_KEY_COLLISION"</code>, which
-<code><a href="cbor_validate.html">cbor_validate()</a></code> cannot report, since it converts nothing.</p></dd>
+<code>2(h'01')</code>, a tag 0 and a tag 1 for the same instant, or <code>null</code> and
+<code>undefined</code>. That is a <code>zucbor_duplicate_key</code> with status
+<code>"ZU_ERR_KEY_COLLISION"</code>, at the second key. <code><a href="cbor_validate.html">cbor_validate()</a></code> cannot
+report it, since it converts nothing. If <code>TRUE</code>, such a map is accepted
+and decodes as a <code>cbor_map</code>, keeping every entry.</p></dd>
 
 
 <dt id="arg-deterministic">deterministic<a class="anchor" aria-label="anchor" href="#arg-deterministic"></a></dt>

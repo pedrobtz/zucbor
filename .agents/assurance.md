@@ -89,21 +89,21 @@ One row per limit the package enforces. "Straddled by" is the test of
 | Limit | Unit | Straddled by |
 | --- | --- | --- |
 | `max_depth`, decode | containers and tags; a scalar is no level | tests/testthat/test-limits.R, through `cbor_validate()` for arrays and tags |
-| `max_depth`, decode, other paths | containers and tags | gap #88 |
+| `max_depth`, decode, other paths | containers and tags | tests/testthat/test-limit-paths.R: arrays, maps and tags at depth 2, 3 and 4 under `max_depth = 3` on all ten decode, diagnose, annotate and read paths |
 | `ZU_MAX_DEPTH_CAP` 1023 (TinyCBOR `CBOR_PARSER_MAX_RECURSIONS` - 1) | containers and tags | tests/testthat/test-limits.R at 1023 and 1024; src/zu_tinycbor_check.c fails the build on drift |
-| `ZU_MAX_DEPTH_CAP` under `deterministic = TRUE`, and for maps | containers and tags | gap #88 |
+| `ZU_MAX_DEPTH_CAP` under `deterministic = TRUE`, and for maps | containers and tags | tests/testthat/test-limit-paths.R: arrays, maps and tags at 1022, 1023 and 1024 with `deterministic = TRUE` on every path |
 | `max_depth`, encode | containers and tags, as on decode | tests/testthat/test-encode.R, tests/testthat/test-typed-arrays.R, tests/testthat/test-data-frame.R, tests/testthat/test-handlers.R |
 | `max_depth`, encode, under `cbor_encode_seq()`, `self_describe` and the cap | containers and tags | tests/testthat/test-encode.R: the smallest `max_depth` that encodes, decoded at it and one below, over eleven shapes, both encoders, with and without `self_describe`; the cap at 1022, 1023 and 1024 on every path; argument edges |
 | `max_items` | items, every tag and string chunk included; summed over a sequence, per item with `each =` | tests/testthat/test-limits.R (`cbor_validate()`), tests/testthat/test-read-each.R (`each =`) |
-| `max_items`, other paths and the sum over a sequence | items | gap #90 |
+| `max_items`, other paths and the sum over a sequence | items | tests/testthat/test-limit-paths.R: 5, 6 and 7 for a six-item value on every path; two three-item values summed at 5, 6 and 7 on the six sequence paths, and per item with `each =` at 2 and 3 |
 | `max_size` | input bytes; for `cbor_read()`, bytes read from the connection; for `each =`, one item's bytes | tests/testthat/test-limits.R (`cbor_validate()`), tests/testthat/test-read.R (path) |
-| `max_size`, other paths, the 64 KiB read chunk and the `each =` block | input bytes | gap #91 |
+| `max_size`, other paths, the 64 KiB read chunk and the `each =` block | input bytes | tests/testthat/test-limit-paths.R: every path at limit ± 1; `cbor_read()` and `cbor_read_seq()` at 65,535 to 65,537 with the bytes taken from the connection; a 70,000-byte item after a short one under `each =` |
 | `max_cells` | rows times columns of one data frame | tests/testthat/test-data-frame.R (`cbor_decode()`) |
-| `max_cells`, sequence, prefix and read paths | cells | gap #92 |
+| `max_cells`, sequence, prefix and read paths | cells | tests/testthat/test-limit-paths.R: a 2×3 frame at 5, 6 and 7 on the seven paths that build, and per item in a sequence |
 | Limit arguments: whole number from 1 to 2^53, `Inf` for size and items | argument value | tests/testthat/test-limits.R, through `cbor_validate()` only |
-| Limit arguments at every entry point, and 2^53 accepted | argument value | gap #93 |
+| Limit arguments at every entry point, and 2^53 accepted | argument value | tests/testthat/test-limit-paths.R: every path × every limit argument × ten bad values, `e$arg` checked; 1, 2^53 and `Inf` accepted (1 and 1023 for `max_depth`) |
 | `ZU_BIGNUM_MAX_BYTES` 128 | bignum payload bytes | tests/testthat/test-decode.R, tag 2 at 128 and 129 |
 | `ZU_BIGNUM_MAX_BYTES` for tag 3 | bignum payload bytes | gap #84 |
-| `cbor_annotate()` caps: indent 16 levels, preview 32 bytes, row 16 bytes | levels; content bytes | gap #94 |
+| `cbor_annotate()` caps: indent 16 levels, preview 32 bytes, row 16 bytes | levels; content bytes | tests/testthat/test-annotate.R: arrays and tags at 15, 16 and 17 levels; text and byte strings of 15 to 17 and 31 to 33 bytes, with exact indentation, preview and row widths, and the hex column concatenating back to the input |
 | Length headers beyond the remaining input (TinyCBOR and the walk) | input bytes | tests/testthat/test-limits.R, the Appendix F vectors, and the `length-headers` case of tools/run-mutation-check |
 <!-- markdownlint-enable MD013 -->

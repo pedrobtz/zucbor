@@ -125,3 +125,54 @@ local_raw_con <- function(x, env = parent.frame()) {
   withr::defer(close(con), envir = env)
   con
 }
+
+# Every exported way into the check phase, each a function(x, ...) of the
+# input's raw bytes. With sequence = TRUE, those that read x as a sequence.
+# The readers write x to a file or hand it over as an open connection.
+limit_paths <- function(sequence = FALSE) {
+  from_file <- function(f) function(x, ...) {
+    path <- tempfile(fileext = ".cbor")
+    on.exit(unlink(path))
+    writeBin(x, path)
+    f(path, ...)
+  }
+  from_con <- function(f) function(x, ...) {
+    con <- rawConnection(x)
+    on.exit(close(con))
+    f(con, ...)
+  }
+  each <- from_con(function(con, ...) cbor_read_seq(con, each = function(item) NULL, ...))
+  if (sequence) {
+    return(list(
+      validate = function(x, ...) cbor_validate(x, sequence = TRUE, error = TRUE, ...),
+      decode_seq = cbor_decode_seq,
+      diagnose = function(x, ...) cbor_diagnose(x, sequence = TRUE, ...),
+      annotate = function(x, ...) cbor_annotate(x, sequence = TRUE, ...),
+      read_seq = from_file(cbor_read_seq),
+      read_seq_con = from_con(cbor_read_seq)
+    ))
+  }
+  list(
+    validate = function(x, ...) cbor_validate(x, error = TRUE, ...),
+    decode = cbor_decode,
+    decode_seq = cbor_decode_seq,
+    decode_prefix = cbor_decode_prefix,
+    diagnose = cbor_diagnose,
+    annotate = cbor_annotate,
+    read = from_file(cbor_read),
+    read_con = from_con(cbor_read),
+    read_seq = from_file(cbor_read_seq),
+    read_seq_each = each
+  )
+}
+
+# The paths that build R values, and so take data_frame and max_cells.
+build_paths <- function() {
+  limit_paths()[c("decode", "decode_seq", "decode_prefix", "read", "read_con",
+                  "read_seq", "read_seq_each")]
+}
+
+# "ok", or the class of the condition f(x, ...) raised, for each path.
+path_outcomes <- function(paths, x, ...) {
+  vapply(paths, function(f) tryCatch({f(x, ...); "ok"}, error = function(e) class(e)[1]), "")
+}

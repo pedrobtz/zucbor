@@ -69,3 +69,37 @@ test_that("deep nesting stops indenting at 16 levels", {
   indent <- nchar(sub("^ *[0-9]+  ( *).*$", "\\1", a))
   expect_identical(max(indent), 32L)
 })
+
+test_that("indentation grows to 16 levels and stops, for arrays and tags (#94)", {
+  indent <- function(a) nchar(sub("^ *[0-9]+  ( *).*$", "\\1", unclass(a))) / 2
+  for (byte in c(0x81, 0xc6)) {
+    for (n in 15:17) {
+      x <- nested(n, byte)
+      a <- cbor_annotate(x)
+      expect_identical(indent(a), pmin(0:n, 16), info = paste(byte, n))
+      expect_identical(annotation_bytes(a)$bytes, paste(format(x), collapse = ""))
+    }
+  }
+})
+
+test_that("previews stop at 32 bytes and rows at 16, for text and bytes (#94)", {
+  desc <- function(a) sub("^.*  # ", "", unclass(a)[2])
+  for (n in c(15:17, 31:33)) {
+    shown <- min(n, 32)
+    more <- if (n > 32) "..." else ""
+    for (text in c(TRUE, FALSE)) {
+      x <- if (text) cbor_encode(strrep("a", n)) else cbor_encode(as.raw(rep(0xab, n)))
+      a <- cbor_annotate(x)
+      info <- paste(n, text)
+      want <- if (text) paste0('"', strrep("a", shown), '"', more)
+              else paste0("h'", strrep("ab", shown), "'", more)
+      expect_identical(desc(a), want, info = info)
+      # The head, then one line per 16 content bytes, the last one short.
+      rows <- unclass(a)[-1]
+      expect_length(rows, ceiling(n / 16))
+      widths <- nchar(gsub(" ", "", sub("^ *[0-9]+  +((?:[0-9a-f]{2} ?)*).*$", "\\1", rows, perl = TRUE))) / 2
+      expect_identical(widths, c(rep(16, n %/% 16), if (n %% 16) n %% 16), info = info)
+      expect_identical(annotation_bytes(a)$bytes, paste(format(x), collapse = ""), info = info)
+    }
+  }
+})

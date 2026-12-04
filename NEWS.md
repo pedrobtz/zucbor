@@ -2,12 +2,29 @@
 
 * With `duplicate_keys = FALSE`, the default, the decoders now refuse a map
   two of whose keys become the same R value once converted: `1` and the
-  bignum `2(h'01')`, a tag 0 and a tag 1 for one instant, `[1]` and `[0x1801]`.
-  Such a map passed the duplicate-key check, which compares tagged and
-  container keys by their encoding, and gave a `cbor_map` that
-  `cbor_encode()` refused. It is a `zucbor_duplicate_key` with status
-  `"ZU_ERR_KEY_COLLISION"`. `cbor_validate()`, which converts nothing, still
-  accepts it (#74).
+  bignum `2(h'01')`, a tag 0 and a tag 1 for one instant, `[1]` and `[0x1801]`,
+  `null` and `undefined`, or `"a"` and `55799("a")`. Such a map passed the
+  duplicate-key check, which compares tagged and container keys by their
+  encoding, and gave a `cbor_map` that `cbor_encode()` refused, or a list
+  with a repeated name. It is a `zucbor_duplicate_key` with status
+  `"ZU_ERR_KEY_COLLISION"` at the second key. `cbor_validate()`, which
+  converts nothing, still accepts it (#74, #99, #100, #101, #105).
+
+* With `map_keys = "string"`, a collision of stringified keys now reports
+  the offset of the second key, not of the map (#104).
+
+* `cbor_read_seq(each =)`: when an item could not be built (a key
+  collision, an integer under `big_integers = "error"`, a failing tag
+  handler), `each` now sees every item before it first, and the error's
+  `offset` counts from the start of the stream. Before, items read in the
+  same block were lost and the offset was relative to the block (#102).
+
+* A float64 NaN whose payload is that of R's `NA` decoded as `NA_real_`,
+  so a peer could turn a float into a missing value. Every NaN now decodes
+  as `NaN`; typed arrays still keep every bit (#103).
+
+* `cbor_read()` and `cbor_read_seq()` on a connection that has been closed
+  raise `zucbor_invalid_argument`, not a bare R error (#106).
 
 * `cbor_encode(self_describe = TRUE)` did not count tag 55799 toward
   `max_depth`, so it could write bytes that `cbor_decode()` refuses at the

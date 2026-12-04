@@ -41,7 +41,11 @@ zu_open_input <- function(x, what = "path", prefix = "zuxml",
       x <- file(x)
     }
   }
-  if (!isOpen(x)) {
+  # isOpen() errors on a connection that has been closed (destroyed).
+  open <- tryCatch(isOpen(x), error = function(e) NA)
+  if (is.na(open))
+    abort(what, sprintf("`%s` is a connection that has been closed", what))
+  if (!open) {
     zu_open_rb(x, fail)
     return(list(con = x, close = TRUE))
   }

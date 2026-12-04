@@ -293,3 +293,16 @@ test_that("a one-element array is marked I(), so it re-encodes as an array", {
   y <- hex_raw("a1 61 6b 81 01")
   expect_identical(cbor_encode(cbor_decode(y)), y)
 })
+
+test_that("a NaN whose payload is NA's bit pattern is NaN, not NA (#103)", {
+  for (h in c("fb 7f f0 00 00 00 00 07 a2", "fb 7f f8 00 00 00 00 07 a2", "fb ff f8 00 00 00 00 07 a2")) {
+    v <- cbor_decode(hex_raw(h))
+    expect_true(is.nan(v), info = h)
+    expect_identical(cbor_encode(v), hex_raw("f9 7e 00"), info = h)
+  }
+  expect_true(is.nan(cbor_decode(hex_raw("81 fb 7f f0 00 00 00 00 07 a2"))[[1]]))
+  # A typed array keeps every bit, so NA_real_ comes back as NA_real_.
+  na <- writeBin(NA_real_, raw(), endian = "little")
+  v <- unclass(cbor_decode(typed_item(86, na)))
+  expect_true(is.na(v) && !is.nan(v))
+})

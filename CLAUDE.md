@@ -183,11 +183,14 @@ user-facing value classes `cbor_`, because users construct them.
 ## Continuous integration
 
 Shared r-actions workflows at `@v1`: `R-CMD-check.yaml` (quick on a pull
-request, full after merge or with `full-ci`) and `coverage.yaml`.
-`native-checks.yaml` calls the shared sanitizers (UBSan, and ASan containers
-driven by `tools/sanitizer-exercise.R`, both with `-UNDEBUG`), valgrind, LTO,
-gctorture (quick on a pull request, step 100 after merge), a blocking rchk,
-and runs `tools/run-conformance`; it also runs weekly. `vendor.yaml` calls the
+request; full on the weekly schedule, on dispatch, or with `full-ci`) and
+`coverage.yaml`. Nothing runs on a merge: a release candidate needs a
+dispatched full run (`gh workflow run R-CMD-check.yaml --ref main`, and the
+same for `native-checks.yaml`). `native-checks.yaml` calls the shared
+sanitizers (UBSan, and ASan containers driven by
+`tools/sanitizer-exercise.R`, both with `-UNDEBUG`), valgrind, LTO,
+gctorture (step 500 on a pull request, step 100 in the full profile), a
+blocking rchk, and runs `tools/run-conformance`. `vendor.yaml` calls the
 shared vendor check and runs `tools/check-status-table`.
 
 `cran-release.yaml` tags each submission when `CRAN-SUBMISSION` is pushed and

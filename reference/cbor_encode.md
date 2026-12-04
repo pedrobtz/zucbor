@@ -42,7 +42,8 @@ cbor_encode_seq(
 - self_describe:
 
   If `TRUE`, prefix each item with the self-describe tag 55799
-  (`d9 d9 f7`), which marks bytes as CBOR.
+  (`d9 d9 f7`), which marks bytes as CBOR. Like any tag, it counts as
+  one level of `max_depth`.
 
 - max_depth:
 

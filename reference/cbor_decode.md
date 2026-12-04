@@ -76,7 +76,17 @@ cbor_decode_seq(
 
 - duplicate_keys:
 
-  If `FALSE` (the default), a map with the same key twice is invalid.
+  If `FALSE` (the default), a map with the same key twice is refused, as
+  by
+  [`cbor_validate()`](https://pedrobtz.github.io/zucbor/reference/cbor_validate.md).
+  So is a map two of whose keys become the same R value once converted,
+  such as `1` and the bignum `2(h'01')`, a tag 0 and a tag 1 for the
+  same instant, or `null` and `undefined`. That is a
+  `zucbor_duplicate_key` with status `"ZU_ERR_KEY_COLLISION"`, at the
+  second key.
+  [`cbor_validate()`](https://pedrobtz.github.io/zucbor/reference/cbor_validate.md)
+  cannot report it, since it converts nothing. If `TRUE`, such a map is
+  accepted and decodes as a `cbor_map`, keeping every entry.
 
 - deterministic:
 

@@ -2,6 +2,10 @@
 
 ## zucbor (development version)
 
+## zucbor 0.1.1
+
+CRAN release: 2026-12-05
+
 - With `duplicate_keys = FALSE`, the default, the decoders now refuse a
   map two of whose keys become the same R value once converted: `1` and
   the bignum `2(h'01')`, a tag 0 and a tag 1 for one instant, `[1]` and

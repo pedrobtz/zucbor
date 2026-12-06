@@ -38,7 +38,7 @@ zu_open_input <- function(x, what = "path", prefix = "zuxml",
       # file.exists() is TRUE for a directory.
       if (dir.exists(x)) abort(what, sprintf("not a file: %s", x))
       if (!file.exists(x)) abort(what, sprintf("no such file: %s", x))
-      x <- file(x)
+      x <- file(x, raw = TRUE)
     }
   }
   # isOpen() errors on a connection that has been closed (destroyed).

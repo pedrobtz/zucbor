@@ -5,6 +5,17 @@ test_that("cbor_read() reads a file path", {
   expect_identical(cbor_read(path, map_keys = "map"), cbor_map(list("a"), list(1L)))
 })
 
+test_that("a fifo path is read without a raw-mode warning (#112)", {
+  skip_on_os("windows")
+  skip_if(!nzchar(Sys.which("mkfifo")), "mkfifo not available")
+  path <- withr::local_tempfile()
+  stopifnot(system2("mkfifo", shQuote(path)) == 0L)
+  command <- sprintf("printf '\\001' > %s", shQuote(path))
+  system2("sh", c("-c", shQuote(command)), wait = FALSE)
+  expect_no_warning(value <- cbor_read(path))
+  expect_identical(value, 1L)
+})
+
 test_that("cbor_read_seq() reads a sequence", {
   path <- withr::local_tempfile(fileext = ".cbor")
   writeBin(hex_raw("01 02 03"), path)

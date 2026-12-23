@@ -97,13 +97,17 @@ static int nudge(char *digits, int k, int *exp10, int dir)
     return 1;
 }
 
-/* "%.*e" of a into buf. On Windows arm64, R compiles with
- * __USE_MINGW_ANSI_STDIO, so snprintf() is MinGW's own formatter, and it
- * prints a subnormal double as if it were an x87 long double: 2^-1074 comes
- * out as 3.3621031431120935e-4932, which is 2^-16382. long double is a plain
- * double there, so that decoding is wrong. The UCRT's _snprintf() formats
- * doubles exactly and is used instead. buf is ample, so _snprintf()'s
- * missing terminator on truncation cannot arise. */
+/* "%.*e" of a into buf. src/Makevars sets __USE_MINGW_ANSI_STDIO=1, so on
+ * Windows snprintf() is MinGW's own formatter rather than the UCRT's (a
+ * package built without that define gets the UCRT's). On Windows arm64
+ * MinGW's formatter prints a subnormal double as if it were an x87 long
+ * double: 2^-1074 comes out as 3.3621031431120935e-4932, which is
+ * 2^-16382. long double is a plain double there, so that decoding is
+ * wrong. The UCRT's _snprintf() formats doubles exactly and is used
+ * instead. buf is ample, so _snprintf()'s missing terminator on truncation
+ * cannot arise. read_back()'s strtod() is MinGW's there too; it reads
+ * subnormals and 17-digit values back correctly (pedrobtz/zufast run
+ * 51308487895), so it needs no such branch. */
 static void format_e(char *buf, size_t size, int prec, double a)
 {
 #if defined(_WIN32) && defined(__aarch64__)

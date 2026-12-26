@@ -12,6 +12,37 @@ list, so that nothing `zucbor` paid for is paid for twice. Where a
 `zucbor` criterion does not apply because of §6.5, the stage says that
 too.
 
+Status: re-planned 2026-12-26. Stages 0 to 8 were merged by 2026-10-09
+(stage tiers did not exist then, so their CI column is empty). The re-plan
+moves Stage 8's release items into Stages 9 and 12, adds the closing
+stages the portfolio now requires (Assurance, Full CI, v0.1.0 readiness,
+Review), and drops the human submission steps: 0.1.0 goes on r-universe
+first, and CRAN is decided later (`pkg-submit`).
+Target: v0.1.0, the first release.
+Tracking: [v0.1.0 (#11)](https://github.com/pedrobtz/zumsgpack/issues/11),
+with one sub-issue per stage.
+
+## Stages
+
+<!-- markdownlint-disable MD013 -->
+| Stage | Title | CI | Issue | Pull request | Done |
+| --- | --- | --- | --- | --- | --- |
+| 0 | [Package identity and a clean baseline](#stage-0--package-identity-and-a-clean-baseline--s) | — | [#19](https://github.com/pedrobtz/zumsgpack/issues/19) | [#1](https://github.com/pedrobtz/zumsgpack/pull/1) | 2026-10-09 |
+| 1 | [The head table and the check phase](#stage-1--the-head-table-and-the-check-phase--m) | — | [#20](https://github.com/pedrobtz/zumsgpack/issues/20) | [#2](https://github.com/pedrobtz/zumsgpack/pull/2) | 2026-10-09 |
+| 2 | [The build phase: scalars, arrays, the lattice, maps](#stage-2--the-build-phase-scalars-arrays-the-lattice-maps--m) | — | [#21](https://github.com/pedrobtz/zumsgpack/issues/21) | [#3](https://github.com/pedrobtz/zumsgpack/pull/3) | 2026-10-09 |
+| 3 | [The encoder on `zubin`'s buffer](#stage-3--the-encoder-on-zubins-buffer--m) | — | [#22](https://github.com/pedrobtz/zumsgpack/issues/22) | [#4](https://github.com/pedrobtz/zumsgpack/pull/4) | 2026-10-09 |
+| 4 | [Timestamps, exts, handlers, `as_msgpack()`](#stage-4--timestamps-exts-handlers-as_msgpack--m) | — | [#23](https://github.com/pedrobtz/zumsgpack/issues/23) | [#5](https://github.com/pedrobtz/zumsgpack/pull/5) | 2026-10-09 |
+| 5 | [Sequences, prefix, stream mode, `msgpack_read_seq(each =)`](#stage-5--sequences-prefix-stream-mode-msgpack_read_seqeach---m) | — | [#24](https://github.com/pedrobtz/zumsgpack/issues/24) | [#6](https://github.com/pedrobtz/zumsgpack/pull/6) | 2026-10-09 |
+| 6 | [Data frames, annotate, conformance corpus](#stage-6--data-frames-annotate-conformance-corpus--m) | — | [#25](https://github.com/pedrobtz/zumsgpack/issues/25) | [#7](https://github.com/pedrobtz/zumsgpack/pull/7) | 2026-10-09 |
+| 7 | [Hardening: fuzz, mutation, sanitizers, benchmarks](#stage-7--hardening-fuzz-mutation-sanitizers-benchmarks--m) | — | [#26](https://github.com/pedrobtz/zumsgpack/issues/26) | [#8](https://github.com/pedrobtz/zumsgpack/pull/8) | 2026-10-09 |
+| 8 | [Documentation and release preparation](#stage-8--documentation-and-release-preparation--s) | — | [#27](https://github.com/pedrobtz/zumsgpack/issues/27) | [#9](https://github.com/pedrobtz/zumsgpack/pull/9) | 2026-10-09 |
+| 9 | [CI on r-actions](#stage-9--ci-on-r-actions--m) | quick | [#28](https://github.com/pedrobtz/zumsgpack/issues/28) | | |
+| 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | | |
+| 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | | |
+| 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | | |
+| 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | | |
+<!-- markdownlint-enable MD013 -->
+
 ## Sequencing principles
 
 1. **The check phase lands before the builder.** Limits, duplicate keys
@@ -63,6 +94,8 @@ merged when its CI is green. This file stays authoritative: a stage's
 ---
 
 ## Stage 0 — Package identity and a clean baseline · S
+
+**Issue.** [#19](https://github.com/pedrobtz/zumsgpack/issues/19), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
 
 **Status:** complete.
 
@@ -178,6 +211,8 @@ nothing in it is shaped around a particular sibling.
 ---
 
 ## Stage 1 — The head table and the check phase · M
+
+**Issue.** [#20](https://github.com/pedrobtz/zumsgpack/issues/20), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
 
 **Status:** complete.
 
@@ -325,6 +360,8 @@ chunks, the odd-map guard, tag-content rules, half floats, simple values,
 
 ## Stage 2 — The build phase: scalars, arrays, the lattice, maps · M
 
+**Issue.** [#21](https://github.com/pedrobtz/zumsgpack/issues/21), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
 **Status:** complete.
 
 **Do**
@@ -424,6 +461,8 @@ chunks, the odd-map guard, tag-content rules, half floats, simple values,
 
 ## Stage 3 — The encoder on `zubin`'s buffer · M
 
+**Issue.** [#22](https://github.com/pedrobtz/zumsgpack/issues/22), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
 **Status:** complete.
 
 **Do**
@@ -522,6 +561,8 @@ chunks, the odd-map guard, tag-content rules, half floats, simple values,
 
 ## Stage 4 — Timestamps, exts, handlers, `as_msgpack()` · M
 
+**Issue.** [#23](https://github.com/pedrobtz/zumsgpack/issues/23), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
 **Status:** complete.
 
 **Do**
@@ -612,6 +653,8 @@ chunks, the odd-map guard, tag-content rules, half floats, simple values,
 
 ## Stage 5 — Sequences, prefix, stream mode, `msgpack_read_seq(each =)` · M
 
+**Issue.** [#24](https://github.com/pedrobtz/zumsgpack/issues/24), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
 **Status:** complete.
 
 MessagePack streams are unframed objects back to back (§10): Fluentd
@@ -684,6 +727,8 @@ issue on `zucbor` (principle 8).
 ---
 
 ## Stage 6 — Data frames, annotate, conformance corpus · M
+
+**Issue.** [#25](https://github.com/pedrobtz/zumsgpack/issues/25), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
 
 **Status:** complete.
 
@@ -771,6 +816,8 @@ issue on `zucbor` (principle 8).
 ---
 
 ## Stage 7 — Hardening: fuzz, mutation, sanitizers, benchmarks · M
+
+**Issue.** [#26](https://github.com/pedrobtz/zumsgpack/issues/26), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
 
 **Status:** complete, apart from the cumulative fuzzing hours, which the
 nightly job accrues on the cached corpus (30 minutes a night).
@@ -862,12 +909,16 @@ nightly job accrues on the cached corpus (30 minutes a night).
 
 ---
 
-## Stage 8 — Documentation and release 0.1.0 · S
+## Stage 8 — Documentation and release preparation · S
 
-**Status:** complete up to submission. The release is blocked on the
-providers: neither `zufast` nor `zubin` is on CRAN, so `Remotes:` stays,
-acceptance criteria 1 and 10 cannot be verified yet, and the human steps
-below have not been taken.
+**Issue.** [#27](https://github.com/pedrobtz/zumsgpack/issues/27), sub-issue of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
+**Status:** complete up to submission. Re-planned 2026-12-26: the
+providers are on CRAN (zubin 0.1.0 since 2026-11-11, zufast 0.1.1), so
+removing `Remotes:` moved to Stage 9, and criteria 1 and 10 to Stage 12.
+The human steps below are no longer a stage: submission is deferred, and
+`pkg-submit` does them when it is decided (heading renamed from
+"Documentation and release 0.1.0" the same day).
 
 **Do**
 
@@ -948,6 +999,196 @@ stated as such rather than claimed.
 `Remotes:` and restore `LinkingTo: zubin (>= 0.1.0)`; drop rchk's
 `github-packages`; rebuild against both CRAN tarballs (criteria 1 and 10)
 and update their rows; then the human steps above.
+
+---
+
+## Stage 9 — CI on r-actions · M
+
+**Issue.** [#28](https://github.com/pedrobtz/zumsgpack/issues/28), sub-issue
+of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
+**CI.** `quick`. The stage changes CI configuration and where the two
+providers are installed from; nothing it adds is code a later stage
+builds on, and Stage 11 runs the full set on the result.
+
+**Goal.** Every check runs through the portfolio's r-actions callers, the
+providers come from CRAN, and the checks r-actions has no workflow for
+still run, in one gated workflow of the package's own.
+
+**Work.**
+
+- **Drop `Remotes:`** and restore `LinkingTo: zubin (>= 0.1.0)`: zubin
+  0.1.0 reached CRAN on 2026-11-11 and zufast 0.1.1 is there too, so no
+  `Additional_repositories` is needed. rchk loses its `github-packages`
+  input. This is the Stage 8 blocker, done here rather than in Stage 12
+  because the new callers install the providers from CRAN.
+- Callers copied from r-actions' `examples/`, pinned to `@v1` (coverage,
+  which holds a write token, to the v1.57.0 commit): `R-CMD-check`
+  (with the Windows R-devel row), `native-checks` (sanitizers with
+  `tools/sanitizer-exercise.R` in the ASan containers, valgrind, LTO,
+  rchk blocking, analyzers, cran-special), `coverage` (`native: true`),
+  `pkgdown`, `gctorture` (step 100 daily while the roadmap is open,
+  `ZUMSGPACK_SKIP_HEAVY` kept, the quick step left at r-actions'
+  default), `fuzz` (r-actions' `fuzz.yml` over `fuzz/fuzz_check.c`, its
+  invariants the oracle), `alloc-failure` (a `tools/alloc-exercise.R`
+  driver over decode, validate and encode) and `mutation` (Mull over the
+  R-free check phase, killed by a C driver that runs the seeds).
+- `hardening.yaml` and the old `gates.yaml` are replaced by one
+  `gates.yaml` of the package's own, gated through r-actions'
+  `changes.yml` (shared `ci.md`): the symbol check, the standalone
+  sanitized build, the Python conformance run, the gcc and clang lint,
+  the guard mutation check, the no-network check and the fuzz canary.
+  Each is a check r-actions has no workflow for.
+- Weekly schedules in zumsgpack's slot, Saturday 07:00 to 08:00 UTC,
+  free in the portfolio on 2026-12-26.
+- The `full-ci`, `ci:minimal` and `ci:docs` labels; `CLAUDE.md` from
+  `templates/package-CLAUDE.md`, with the shared-rules marker.
+
+**Tests.**
+
+- Providers from CRAN: the R CMD check legs install zubin and zufast
+  with no `Remotes:`, in `R-CMD-check.yaml`.
+- Fuzz harness: `fuzz/fuzz_check.c`'s invariants (relaxing an option
+  never rejects more, prefix and sequence agreement, every proper prefix
+  is truncation), and the canary `fuzz/fuzz_canary.c` crashing first, in
+  `gates.yaml`.
+- alloc-failure: a failed allocation ends in R's or zumsgpack's
+  allocation error, never a crash; `min-target-hits` set once the count
+  is seen, in `alloc-failure.yaml`.
+- Mutation: Mull's mutants of `zmp_walk.c`, `zmp_head.c` and
+  `zmp_status.c`, killed when a seed's status or an invariant changes,
+  in `mutation.yaml`.
+
+**Exit criteria.**
+
+- Every check on the pull request passes on the quick profile, each in
+  under five minutes.
+- No workflow outside r-actions' callers does what an r-actions workflow
+  does, and every job of `gates.yaml` that runs on pull requests is gated.
+- `DESCRIPTION` has no `Remotes:`.
+
+**Design.** [§14](design.md) (dependencies, symbols) and §15 (testing),
+which this stage runs on new callers without changing.
+
+---
+
+## Stage 10 — Assurance · S
+
+**Issue.** [#29](https://github.com/pedrobtz/zumsgpack/issues/29), sub-issue
+of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
+**CI.** `quick`, unless a gap's fix adds a check that needs the full set.
+
+**Goal.** `.agents/assurance.md` (written by `pkg-assurance` after Stage 9)
+meets the shared `assurance.md` rules for the package's kinds, and every
+gap it names is closed or deferred with a reason.
+
+**Work.**
+
+- The `gap #<issue>` rows of `.agents/assurance.md`, each closed with its
+  oracle, or moved under "Deferred past 0.1.0" with a reason.
+- Read the first mutation survivors, the fuzz-reach table and the native
+  coverage gap lists; file the ones that are missing oracles.
+- Set fuzz's `reach-floor` a little under the reach seen.
+
+**Tests.** One row per gap closed, with the oracle the gap's issue names.
+
+**Exit criteria.**
+
+- `assurance.yml` green.
+- Every remaining `gap #<issue>` closed or deferred with a reason.
+
+**Design.** §15.
+
+---
+
+## Stage 11 — Full CI · S
+
+**Issue.** [#30](https://github.com/pedrobtz/zumsgpack/issues/30), sub-issue
+of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
+**CI.** `full`, always (CI policy).
+
+**Goal.** The full r-actions profile and gctorture at step 100 are green
+on the code as Stages 9 and 10 left it.
+
+**Work.**
+
+- Dispatch the full set on `main`: valgrind, ASan, every platform leg,
+  Windows R-devel, `nosuggests`, `nold`, cran-special; and gctorture at
+  step 100. Fix what they find, with any open `gctorture` issue.
+
+**Tests.** A failing test first for every defect the full set finds.
+
+**Exit criteria.**
+
+- A full-profile run green on the pull request, a dispatched one green on
+  the merge commit, and a dispatched step-100 gctorture run green on the
+  pull request's last commit.
+
+**Design.** —
+
+---
+
+## Stage 12 — v0.1.0 readiness · S
+
+**Issue.** [#31](https://github.com/pedrobtz/zumsgpack/issues/31), sub-issue
+of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
+**CI.** `full`, always (CI policy).
+
+**Goal.** The package is 0.1.0 and could be submitted.
+
+**Work.**
+
+- `Version: 0.1.0` and the `# zumsgpack 0.1.0` heading in `NEWS.md`.
+- `cran-comments.md` listing the r-actions CI legs as test environments,
+  and its dependency paragraph true: the providers checked from CRAN.
+- Acceptance criteria 1 and 10 (Stage 8's table) verified against the
+  providers' CRAN tarballs and their rows updated.
+- `urlchecker::url_check()` and `spelling::spell_check_package()` clean.
+
+**Tests.** Acceptance criteria 1 and 10: R CMD check with zubin and zufast
+from CRAN on every leg, which is the oracle the table names.
+
+**Exit criteria.**
+
+- A full-profile run green on the merge commit, and a dispatched step-100
+  gctorture run green on the pull request's last commit.
+- Zero NOTEs beyond "New submission".
+
+**Design.** §20 (acceptance criteria).
+
+---
+
+## Stage 13 — Review · M
+
+**Issue.** [#32](https://github.com/pedrobtz/zumsgpack/issues/32), sub-issue
+of [v0.1.0](https://github.com/pedrobtz/zumsgpack/issues/11).
+
+**CI.** `full`, always (CI policy).
+
+**Goal.** The release candidate reviewed twice: `pkg-critical-review`,
+then `pkg-cran-review`, and `pkg-docs`' fresh-reader check of the
+README.
+
+**Work.**
+
+- `pkg-critical-review`: its blocking and required findings become
+  sub-issues of the Review issue, fixed together in one pull request.
+- `pkg-docs`: the README read by a fresh reader, fixed where it fails.
+- `pkg-cran-review`, after those fixes, every FAIL and WARN resolved.
+
+**Tests.** One row per finding fixed, the failing test first.
+
+**Exit criteria.**
+
+- Every blocking and required review issue closed, the `pkg-cran-review`
+  table clean, `NEWS.md` reflecting any user-visible fix, and a
+  full-profile run green on `main`, whose head becomes the release commit.
+  The review skills close the Review issue; no pull request does.
+
+**Design.** —
 
 ---
 

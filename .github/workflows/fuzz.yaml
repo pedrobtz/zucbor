@@ -1,0 +1,77 @@
+# libFuzzer over the R-free check phase (roadmap Stages 7 and 9):
+# fuzz/fuzz_check.c with zucbor's invariants as its oracle, beyond "no
+# crash" (relaxing an option never rejects more, prefix, sequence and
+# stream agree, every proper prefix of an object is truncation), built
+# without R from zmp_walk.c, zmp_head.c, zmp_status.c and the arena. A pull
+# request fuzzes briefly (profile quick); the weekly schedule, a dispatch
+# and a full-ci pull request run the long campaign on the cached corpus.
+# The canary that must crash first is gates.yaml's.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    - cron: "18 7 * * 6"
+  workflow_dispatch:
+
+name: fuzz
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    # Decided without a runner (ci.md, Labels); the gate inside repeats it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:fuzz'))
+    uses: pedrobtz/r-actions/.github/workflows/fuzz.yml@v1
+    with:
+      harness: fuzz/fuzz_check.c
+      sources: src/zmp_walk.c src/zmp_head.c src/zmp_status.c fuzz/arena.c
+      # zufast's headers at its 0.1.1 release commit, the version on CRAN.
+      github-packages: pedrobtz/zufast@aebd0d1cdfa64ce92b2c9164d8f8f8dea77c28c0
+      cflags: -g -O1 -fno-omit-frame-pointer -std=gnu17 -DZMP_STANDALONE -Isrc -I.github-packages/zufast/inst/include
+      link-flags: -lm
+      # The runner has no R, so the seeds come from the Python twin of
+      # tools/fuzz-seeds.R (tools/check-seeds holds the two equal): every
+      # suite encoding and its proper prefixes, Python's objects and the
+      # hostile list. Rewritten before each build, the same each time.
+      pre-build: python3 -I tools/fuzz-seeds.py fuzz/seeds
+      seed-corpus: fuzz/seeds
+      libfuzzer-args: -timeout=10
+      profile: auto
+      max-total-time: 1800
+      # The long run keeps going after a finding and reports every distinct
+      # one; a pull request stops at the first, for a fast red.
+      keep-going: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      # Report only until Stage 10 sets a floor from the reach seen.
+      reach-floor: 0
+
+  # A red scheduled run otherwise notifies only whoever last edited the cron
+  # line. This files one issue per distinct finding, labelled fuzz, with the
+  # sanitizer's report and the crashing input; it comments when the same
+  # finding comes back, and reopens it if it was closed as fixed. A finding's
+  # issue is closed by its fix, never by a green run.
+  report:
+    needs: fuzz
+    # always(), so a failed run is reported; skipped means a docs-only change.
+    if: ${{ always() && github.event_name == 'schedule' && needs.fuzz.result != 'skipped' }}
+    permissions:
+      issues: write
+    uses: pedrobtz/r-actions/.github/workflows/report.yml@v1
+    with:
+      name: fuzz
+      result: ${{ needs.fuzz.result }}
+      finding: ${{ needs.fuzz.outputs.finding }}
+      key: ${{ needs.fuzz.outputs.finding-key }}
+      details: ${{ needs.fuzz.outputs.report }}
+      # With keep-going: one issue per distinct finding, at most max-new new
+      # ones a run (default 5).
+      findings: ${{ needs.fuzz.outputs.findings }}

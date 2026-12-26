@@ -499,8 +499,14 @@ is `R_alloc()`ed or `PROTECT`ed. The check phase allocates no R object.
 - `src/Makevars`: `PKG_CFLAGS = $(C_VISIBILITY)`; the shared object
   exports `R_init_zumsgpack` only.
 - CRAN order: after `zufast` and `zubin`. Nothing else waits.
-- Workflows: the family's standard set, with `native-checks` and
-  `hardening` as `zucbor` runs them, since the code shape is the same.
+- Workflows: the family's standard set, as r-actions callers
+  (`R-CMD-check`, `coverage`, `native-checks`, `gctorture`, `fuzz`,
+  `alloc-failure`, `mutation`, `pkgdown`), and one workflow of the
+  package's own, `gates`, for the checks r-actions has no workflow for:
+  symbols, the standalone sanitized build, conformance, lint, the guard
+  mutation check, no network and the fuzz canary. (Decided 2026-12-26,
+  roadmap Stage 9: `hardening` and the old `gates` merged into it, and the
+  long libFuzzer run moved to r-actions' `fuzz.yml`.)
 
 ## 15. Testing
 

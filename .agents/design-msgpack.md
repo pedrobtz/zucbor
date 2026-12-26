@@ -372,7 +372,10 @@ collided with `I(1L)`); partial names,
 duplicate names and `NA` or empty names are refused; a class the
 encoder does not know goes through `as_msgpack()` once (§7.5 there);
 complex, functions, environments, external pointers, S4 and `POSIXlt`
-are `zumsgpack_unsupported_type`.
+are `zumsgpack_unsupported_type`. S4 is any object with the S4 bit that
+no `as_msgpack()` method converted, one that extends a basic type
+included (2026-12-27, #61: `contains = "numeric"` was written as its
+number, its slots dropped).
 
 Two things CBOR has and MessagePack lacks change the table: there is no
 bignum, so an `msgpack_bigint` outside 64 bits is

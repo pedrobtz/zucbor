@@ -541,6 +541,12 @@ static void check_fields(zmp_encoder *e, SEXP x, const char *first, const char *
  * its elements are. */
 void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
 {
+    /* An S4 object reaches here only when no as_msgpack() method converted
+     * it, or as a method's result. One that extends a basic type has that
+     * type underneath, and its slots would be dropped (#61). */
+    if (Rf_isS4(x))
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "S4 objects have no MessagePack form; give the class an as_msgpack() method");
     if (zmp_is_class(x, "msgpack_ext")) {
         check_fields(e, x, "type", "data",
                      "a msgpack_ext must be a list of type and data, as msgpack_ext() makes it");

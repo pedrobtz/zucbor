@@ -12,7 +12,9 @@
 #' an object of the class it was given is an error. Classes the encoder
 #' writes itself (`POSIXct`, `Date`, `factor`, `data.frame` and the
 #' zumsgpack value classes) never reach `as_msgpack()`. [I()] alone does not
-#' count as a class.
+#' count as a class. An S4 object goes through `as_msgpack()` too, and is
+#' refused as `zumsgpack_unsupported_type` unless a method converts it:
+#' written as its underlying type, it would lose its slots.
 #'
 #' An error in a method propagates unchanged: a method runs on the
 #' caller's own data, not on input. The decoding half is

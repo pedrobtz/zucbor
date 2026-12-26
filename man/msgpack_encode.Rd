@@ -78,9 +78,10 @@ written in R is a double, and as a float it would be a different value
 from the integer a protocol expects. So \code{1L} and \code{1} encode identically.
 
 These have no MessagePack form and raise \code{zumsgpack_unsupported_type}:
-complex numbers, functions, environments, external pointers, S4 objects,
-\code{POSIXlt} (convert with \code{\link[=as.POSIXct]{as.POSIXct()}}) and a data frame column that is
-itself a matrix. Names that are partly
+complex numbers, functions, environments, external pointers, S4 objects
+(one that extends a basic type included) that no \code{\link[=as_msgpack]{as_msgpack()}} method
+converts, \code{POSIXlt} (convert with \code{\link[=as.POSIXct]{as.POSIXct()}}) and a data frame
+column that is itself a matrix. Names that are partly
 missing, \code{NA} or empty are \code{zumsgpack_invalid_argument}, and two keys
 that encode identically are \code{zumsgpack_duplicate_key}.
 }

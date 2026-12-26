@@ -253,6 +253,33 @@ test_that("values with no MessagePack form are refused", {
   expect_error(msgpack_encode(list(a = list(b = 1i))), class = "zumsgpack_unsupported_type")
 })
 
+test_that("an S4 object that no as_msgpack() method converts is refused (#61)", {
+  where <- new.env()
+  money <- methods::setClass("zmpTestMoney", contains = "numeric",
+                             slots = c(cur = "character"), where = where)
+  bag <- methods::setClass("zmpTestBag", contains = "list", where = where)
+  label <- methods::setClass("zmpTestLabel", contains = "character", where = where)
+  plain <- methods::setClass("zmpTestPlain", slots = c(a = "numeric"), where = where)
+  withr::defer(for (cl in c("zmpTestMoney", "zmpTestBag", "zmpTestLabel", "zmpTestPlain"))
+    methods::removeClass(cl, where = where))
+  objects <- list(money(5, cur = "EUR"), bag(list(1, 2)), label("a"), plain(a = 1))
+  for (x in objects) {
+    expect_true(isS4(x))
+    for (v in list(x, list(x), list(a = x), msgpack_map(list(x), list(1L)))) {
+      e <- expect_error(msgpack_encode(v), class = "zumsgpack_unsupported_type", info = class(x))
+      expect_identical(e$status, "ZMP_ERR_UNSUPPORTED_TYPE")
+    }
+  }
+  # One with a method encodes as the method's result.
+  local_mocked_s3_method("as_msgpack", "zmpTestMoney",
+                         function(x, ...) list(amount = x@.Data, cur = x@cur))
+  expect_msgpack(money(5, cur = "EUR"), "82 a3 63 75 72 a3 45 55 52 a6 61 6d 6f 75 6e 74 05")
+  expect_msgpack(list(money(5, cur = "EUR")), "91 82 a3 63 75 72 a3 45 55 52 a6 61 6d 6f 75 6e 74 05")
+  # A method's result is not converted again: an S4 one is refused.
+  local_mocked_s3_method("as_msgpack", "zmpTestLabel", function(x, ...) money(1, cur = "x"))
+  expect_error(msgpack_encode(label("a")), class = "zumsgpack_unsupported_type")
+})
+
 test_that("the encoder never writes what the decoder refuses at the same max_depth", {
   leaves <- list(1L, msgpack_ext(5, raw(1)), list(1L), c(a = 1L), msgpack_map(list(1L), list(2L)),
                  msgpack_ext(5, raw(20)))

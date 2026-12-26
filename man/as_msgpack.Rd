@@ -31,7 +31,9 @@ elements are, so a chain of methods cannot loop; a method that returns
 an object of the class it was given is an error. Classes the encoder
 writes itself (\code{POSIXct}, \code{Date}, \code{factor}, \code{data.frame} and the
 zumsgpack value classes) never reach \code{as_msgpack()}. \code{\link[=I]{I()}} alone does not
-count as a class.
+count as a class. An S4 object goes through \code{as_msgpack()} too, and is
+refused as \code{zumsgpack_unsupported_type} unless a method converts it:
+written as its underlying type, it would lose its slots.
 
 An error in a method propagates unchanged: a method runs on the
 caller's own data, not on input. The decoding half is

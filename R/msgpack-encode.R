@@ -35,9 +35,10 @@
 #' from the integer a protocol expects. So `1L` and `1` encode identically.
 #'
 #' These have no MessagePack form and raise `zumsgpack_unsupported_type`:
-#' complex numbers, functions, environments, external pointers, S4 objects,
-#' `POSIXlt` (convert with [as.POSIXct()]) and a data frame column that is
-#' itself a matrix. Names that are partly
+#' complex numbers, functions, environments, external pointers, S4 objects
+#' (one that extends a basic type included) that no [as_msgpack()] method
+#' converts, `POSIXlt` (convert with [as.POSIXct()]) and a data frame
+#' column that is itself a matrix. Names that are partly
 #' missing, `NA` or empty are `zumsgpack_invalid_argument`, and two keys
 #' that encode identically are `zumsgpack_duplicate_key`.
 #'

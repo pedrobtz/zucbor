@@ -1,7 +1,8 @@
 /* The check phase without R: prints the status of each file named, or "ok",
  * under the default limits. Options: --seq, --prefix, --stream for the other
  * modes, --dup to accept duplicate keys, --depth N and --items N for the
- * limits. Used by tools/run-mutation-check and the standalone gate. */
+ * limits, and --size N for a stream's bytes per object. Used by
+ * tools/run-mutation-check and the standalone gate. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,7 +39,7 @@ static unsigned char *slurp(const char *path, size_t *n)
 
 int main(int argc, char **argv)
 {
-    zmp_check_opts opt = {256, 1000000, 0, ZMP_MODE_ONE};
+    zmp_check_opts opt = {256, 1000000, 0, ZMP_MODE_ONE, SIZE_MAX};
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--seq") == 0) { opt.mode = ZMP_MODE_SEQ; continue; }
         if (strcmp(argv[i], "--prefix") == 0) { opt.mode = ZMP_MODE_PREFIX; continue; }
@@ -46,6 +47,7 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "--dup") == 0) { opt.duplicate_keys = 1; continue; }
         if (strcmp(argv[i], "--depth") == 0 && i + 1 < argc) { opt.max_depth = atoi(argv[++i]); continue; }
         if (strcmp(argv[i], "--items") == 0 && i + 1 < argc) { opt.max_items = strtoull(argv[++i], NULL, 10); continue; }
+        if (strcmp(argv[i], "--size") == 0 && i + 1 < argc) { opt.max_size = (size_t) strtoull(argv[++i], NULL, 10); continue; }
         size_t n;
         unsigned char *buf = slurp(argv[i], &n);
         if (!buf) {

@@ -494,14 +494,22 @@ int zmp_check(const uint8_t *buf, size_t len, const zmp_check_opts *opt,
     while (w.pos < len) {
         size_t object_start = w.pos;
         size_t plan_mark = plan ? plan->n : 0;
-        /* In a stream each object is checked on its own: max_items is per
-         * object (design section 12). */
-        if (opt->mode == ZMP_MODE_STREAM)
+        /* In a stream each object is checked on its own: max_items and
+         * max_size are per object (design section 12). The walk sees at
+         * most max_size bytes of the object, so one longer than that is
+         * refused however the stream was cut into reads (#35). */
+        if (opt->mode == ZMP_MODE_STREAM) {
             w.items = 0;
+            w.len = len - object_start > opt->max_size ? object_start + opt->max_size : len;
+        }
         if (walk_object(&w)) {
             /* A stream stops, without a fault, before an object the input
              * ends inside; anything else is a fault (design section 4). */
             if (opt->mode == ZMP_MODE_STREAM && strcmp(fault->status, ZMP_ERR_TRUNCATED) == 0) {
+                /* Cut short by max_size, not by the input: it is longer. */
+                if (w.len < len)  /* GUARD: size-per-object */
+                    return fail_limit(&w, ZMP_ERR_SIZE_LIMIT, "max_size",
+                                      (double) opt->max_size, object_start);
                 fault->status = NULL;
                 if (plan)
                     plan->n = plan_mark;

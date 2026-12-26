@@ -27,6 +27,7 @@ static int check(const uint8_t *d, size_t n, int mode, int dup, int depth,
     o.duplicate_keys = dup;
     o.max_depth = depth;
     o.max_items = items;
+    o.max_size = SIZE_MAX;
     zmp_plan scratch_plan;
     int r = zmp_check(d, n, &o, plan ? plan : &scratch_plan, fault);
     return r;

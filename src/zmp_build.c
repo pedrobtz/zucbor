@@ -1057,7 +1057,7 @@ SEXP zmp_build_value(zmp_builder *b, int *kind)
 SEXP zmp_decode_raw(SEXP x, SEXP opts, SEXP limits, SEXP call, SEXP handlers)
 {
     if (TYPEOF(x) != RAWSXP || TYPEOF(opts) != INTSXP || XLENGTH(opts) != 8 ||
-        TYPEOF(limits) != REALSXP || XLENGTH(limits) != 2)
+        TYPEOF(limits) != REALSXP || XLENGTH(limits) != 3)
         Rf_error("zmp_decode_raw: arguments must be validated in R");
     if (handlers != R_NilValue
         && (TYPEOF(handlers) != VECSXP || XLENGTH(handlers) != 3
@@ -1073,11 +1073,14 @@ SEXP zmp_decode_raw(SEXP x, SEXP opts, SEXP limits, SEXP call, SEXP handlers)
     opt.mode = o[0];
     opt.duplicate_keys = o[1];
     opt.max_depth = o[2];
-    double mi = REAL(limits)[0], mc = REAL(limits)[1];
+    double mi = REAL(limits)[0], mc = REAL(limits)[1], ms = REAL(limits)[2];
     if (opt.max_depth < 1 || opt.max_depth > ZMP_MAX_DEPTH_CAP || ISNAN(mi) || mi < 1 ||
-        ISNAN(mc) || mc < 1)
+        ISNAN(mc) || mc < 1 || ISNAN(ms) || ms < 1)
         Rf_error("zmp_decode_raw: limits must be validated in R");
     opt.max_items = R_FINITE(mi) ? (uint64_t) mi : UINT64_MAX;
+    /* Read by the stream mode only, per object; R checks the other modes'
+     * whole input. */
+    opt.max_size = R_FINITE(ms) && ms < (double) SIZE_MAX ? (size_t) ms : SIZE_MAX;
 
     const uint8_t *buf = RAW(x);
     size_t len = (size_t) XLENGTH(x);

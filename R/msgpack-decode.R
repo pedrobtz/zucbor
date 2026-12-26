@@ -165,7 +165,8 @@ zmp_decode <- function(x, mode, simplify, map_keys, ext, big_integers,
   opts <- c(mode, duplicate_keys, max_depth, simplify, map_keys, big_integers, ext,
             data_frame)
   res <- .Call(zmp_decode_raw, x, as.integer(opts),
-               c(as.numeric(max_items), as.numeric(max_cells)), call, handlers)
+               c(as.numeric(max_items), as.numeric(max_cells), as.numeric(max_size)),
+               call, handlers)
   if (!is.null(res[[1L]])) zmp_raise_fault(res[[1L]], call)
   if (mode == zmp_mode[["prefix"]]) list(value = res[[2L]], consumed = res[[3L]])
   else res[[2L]]

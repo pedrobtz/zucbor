@@ -53,6 +53,7 @@ static const char *answer(const uint8_t *d, size_t n, int mode, int dup,
     o.max_items = items;
     o.duplicate_keys = dup;
     o.mode = mode;
+    o.max_size = SIZE_MAX;
     zmp_plan plan;
     zmp_fault fault;
     if (zmp_check(d, n, &o, &plan, &fault))

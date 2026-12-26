@@ -71,6 +71,41 @@ test_that("max_size is checked before the walk", {
   expect_true(msgpack_validate(hex_raw("93 01 02 03"), max_size = 4))
 })
 
+test_that("#35: max_size is straddled on every path that reads an input", {
+  # One object of max_size - 1, max_size and max_size + 1 bytes: a bin 8 of
+  # n bytes is n + 2 on the wire. msgpack_read_seq(each =) holds each object
+  # to the limit, the others the whole input; here they are the same.
+  limit <- 20
+  for (size in limit + -1:1) {
+    x <- msgpack_encode(as.raw(seq_len(size - 2L)))
+    expect_length(x, size)
+    path <- withr::local_tempfile(fileext = ".msgpack")
+    writeBin(x, path)
+    paths <- list(
+      decode = function() msgpack_decode(x, max_size = limit),
+      decode_seq = function() msgpack_decode_seq(x, max_size = limit),
+      decode_prefix = function() msgpack_decode_prefix(x, max_size = limit),
+      validate = function() msgpack_validate(x, max_size = limit, error = TRUE),
+      annotate = function() msgpack_annotate(x, max_size = limit),
+      read = function() msgpack_read(path, max_size = limit),
+      read_seq = function() msgpack_read_seq(path, max_size = limit),
+      read_seq_each = function() msgpack_read_seq(path, max_size = limit, each = identity)
+    )
+    for (p in names(paths)) {
+      info <- sprintf("%s, an input of %d bytes, max_size %d", p, size, limit)
+      res <- tryCatch(paths[[p]](), error = identity)
+      if (size <= limit) {
+        expect_false(inherits(res, "error"), info = info)
+      } else {
+        expect_s3_class(res, "zumsgpack_size_limit")
+        expect_identical(res$limit, "max_size", info = info)
+        expect_identical(res$limit_value, limit, info = info)
+      }
+    }
+    expect_identical(msgpack_validate(x, max_size = limit), size <= limit)
+  }
+})
+
 test_that("limits must be positive whole numbers", {
   x <- hex_raw("c0")
   for (bad in list(0, -1, 1.5, NA, NaN, "1", c(1, 2), NULL)) {

@@ -15,7 +15,7 @@
 #' | `raw` | one `bin`, whatever its length |
 #' | `factor` | its labels, as `str` |
 #' | `POSIXct` | ext -1, the smallest of the three timestamp layouts that holds it |
-#' | `Date` | ext -1 at midnight UTC |
+#' | `Date` | ext -1 at midnight UTC of its day |
 #' | `msgpack_bigint` | the integer form if within -2^63 .. 2^64 - 1, else refused |
 #' | `msgpack_map`, `msgpack_ext` | a map, an ext |
 #' | unnamed list or vector | array |

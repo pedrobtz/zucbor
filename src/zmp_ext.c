@@ -122,7 +122,9 @@ void zmp_put_time(zmp_encoder *e, SEXP x, double v, int depth)
         zmp_put_byte(e, 0xc0);
         return;
     }
-    double secs = zmp_is_class(x, "Date") ? v * 86400.0 : v;
+    /* A Date is its day, as format() prints it: a fraction of a day is
+     * dropped by floor(), so as.Date(-0.25) is 1969-12-31 (#56). */
+    double secs = zmp_is_class(x, "Date") ? floor(v) * 86400.0 : v;
     if (!R_FINITE(secs) || secs < -9223372036854775808.0 || secs >= 9223372036854775808.0)
         zmp_fail_encode(e, ZMP_ERR_UNREPRESENTABLE,
                         "a time outside what a timestamp's 64-bit seconds hold");

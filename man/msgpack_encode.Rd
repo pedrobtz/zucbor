@@ -55,7 +55,7 @@ objects give identical bytes in every session and on every platform.
    \code{raw} \tab one \code{bin}, whatever its length \cr
    \code{factor} \tab its labels, as \code{str} \cr
    \code{POSIXct} \tab ext -1, the smallest of the three timestamp layouts that holds it \cr
-   \code{Date} \tab ext -1 at midnight UTC \cr
+   \code{Date} \tab ext -1 at midnight UTC of its day \cr
    \code{msgpack_bigint} \tab the integer form if within -2^63 .. 2^64 - 1, else refused \cr
    \code{msgpack_map}, \code{msgpack_ext} \tab a map, an ext \cr
    unnamed list or vector \tab array \cr

@@ -374,7 +374,9 @@ Two things CBOR has and MessagePack lacks change the table: there is no
 bignum, so an `msgpack_bigint` outside 64 bits is
 `zumsgpack_unrepresentable` on encode rather than a tag; and there is no
 `Date` type, so a `Date` is a timestamp at midnight UTC and comes back as
-a `POSIXct`, a documented loss.
+a `POSIXct`, a documented loss. A fractional `Date` is the day `format()`
+prints, `floor()` of its value, at midnight UTC (2026-12-27, #56:
+`as.Date(0.5)` had been written at noon, a time no `Date` shows).
 
 ### 7.2 Known lossy conversions
 

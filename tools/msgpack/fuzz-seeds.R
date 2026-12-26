@@ -1,7 +1,9 @@
 # Writes the check phase's seed inputs into a directory: every encoding in
 # the test suite and each of its proper prefixes, and the hostile inputs of
-# design section 15. Base R only. Used by tools/run-standalone and, from
-# Stage 7, as the fuzzers' seed corpus.
+# design section 15. Base R only, for tools/sanitizer-exercise.R in the ASan
+# containers, which have no Python. tools/fuzz-seeds.py is its twin for the
+# runners with no R (the fuzzers, the standalone build, the mutation
+# driver); tools/check-seeds requires the two to write the same files.
 #
 #   Rscript tools/fuzz-seeds.R <dir>
 

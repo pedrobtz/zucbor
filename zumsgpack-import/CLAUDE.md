@@ -31,11 +31,11 @@ outrank this file.
 ## Current state
 
 As of 2026-12-26: the v0.1.0 API is complete (Stages 0 to 8, 2026-10-09),
-documented, and `R CMD check --as-cran` clean; submission is deferred.
+documented, and `R CMD check --as-cran` clean; CRAN submission is deferred.
 Stage 9 moved CI onto r-actions callers and the providers onto CRAN
 (zubin 0.1.0, zufast 0.1.1). Stage 10 closed the assurance gaps due for
-0.1.0 and deferred the rest. The full CI run, readiness and the review
-(Stages 11 to 13) are still to come.
+0.1.0 and deferred the rest. The full CI run (Stage 11) and readiness
+(Stage 12, version 0.1.0) are done; the review (Stage 13) is still to come.
 
 ## Versions and dependents
 

@@ -518,11 +518,58 @@ void zmp_encode_value(zmp_encoder *e, SEXP x, int depth)
     zmp_encode_converted(e, x, depth);
 }
 
+/* Checks that x, a msgpack_map or msgpack_ext, has its constructor's
+ * shape before any element is read: a list of exactly two elements named
+ * first and second, in that order, as msgpack_map(), msgpack_ext() and the
+ * decoder build it. Anything else is refused rather than read by position
+ * (#60). */
+static void check_fields(zmp_encoder *e, SEXP x, const char *first, const char *second,
+                         const char *detail)
+{
+    if (TYPEOF(x) != VECSXP || XLENGTH(x) != 2)
+        zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, detail);
+    SEXP names = PROTECT(Rf_getAttrib(x, R_NamesSymbol));
+    if (TYPEOF(names) != STRSXP || XLENGTH(names) != 2 ||
+        strcmp(CHAR(STRING_ELT(names, 0)), first) != 0 ||
+        strcmp(CHAR(STRING_ELT(names, 1)), second) != 0)
+        zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, detail);
+    UNPROTECT(1);
+}
+
 /* x as it is, with no as_msgpack() call for x itself: an as_msgpack()
  * method's result comes here, so its class is not converted again, though
  * its elements are. */
 void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
 {
+    if (zmp_is_class(x, "msgpack_ext")) {
+        check_fields(e, x, "type", "data",
+                     "a msgpack_ext must be a list of type and data, as msgpack_ext() makes it");
+        SEXP type = VECTOR_ELT(x, 0), data = VECTOR_ELT(x, 1);
+        if ((TYPEOF(type) != INTSXP && TYPEOF(type) != REALSXP) || XLENGTH(type) != 1 ||
+            TYPEOF(data) != RAWSXP)
+            zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
+                            "a msgpack_ext needs a type from -128 to 127 and raw data");
+        double t = Rf_asReal(type);
+        if (!(t >= -128 && t <= 127 && t == trunc(t)))
+            zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "an ext type is not from -128 to 127");
+        if (t == -1 && !zmp_timestamp_ok(RAW(data), (size_t) XLENGTH(data)))
+            zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
+                            "an ext of type -1 is not a valid timestamp payload");
+        zmp_put_ext(e, (int) t, RAW(data), (size_t) XLENGTH(data), depth);
+        return;
+    }
+    if (zmp_is_class(x, "msgpack_map")) {
+        check_fields(e, x, "keys", "values",
+                     "a msgpack_map must be a list of keys and values, as msgpack_map() makes it");
+        SEXP keys = VECTOR_ELT(x, 0), values = VECTOR_ELT(x, 1);
+        if (TYPEOF(keys) != VECSXP || TYPEOF(values) != VECSXP ||
+            XLENGTH(keys) != XLENGTH(values))
+            zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
+                            "a msgpack_map needs keys and values lists of equal length");
+        zmp_check_depth(e, depth);
+        zmp_put_map(e, keys, R_NilValue, values, XLENGTH(keys), depth + 1);
+        return;
+    }
     switch (TYPEOF(x)) {
     case NILSXP:
         zmp_put_byte(e, 0xc0);
@@ -558,31 +605,6 @@ void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
         return;
     }
     case VECSXP: {
-        if (zmp_is_class(x, "msgpack_ext")) {
-            SEXP type = VECTOR_ELT(x, 0), data = VECTOR_ELT(x, 1);
-            if (XLENGTH(x) != 2 || (TYPEOF(type) != INTSXP && TYPEOF(type) != REALSXP) ||
-                XLENGTH(type) != 1 || TYPEOF(data) != RAWSXP)
-                zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
-                                "a msgpack_ext needs a type from -128 to 127 and raw data");
-            double t = Rf_asReal(type);
-            if (!(t >= -128 && t <= 127 && t == trunc(t)))
-                zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "an ext type is not from -128 to 127");
-            if (t == -1 && !zmp_timestamp_ok(RAW(data), (size_t) XLENGTH(data)))
-                zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
-                                "an ext of type -1 is not a valid timestamp payload");
-            zmp_put_ext(e, (int) t, RAW(data), (size_t) XLENGTH(data), depth);
-            return;
-        }
-        if (zmp_is_class(x, "msgpack_map")) {
-            SEXP keys = VECTOR_ELT(x, 0), values = VECTOR_ELT(x, 1);
-            if (TYPEOF(keys) != VECSXP || TYPEOF(values) != VECSXP ||
-                XLENGTH(keys) != XLENGTH(values))
-                zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
-                                "a msgpack_map needs keys and values lists of equal length");
-            zmp_check_depth(e, depth);
-            zmp_put_map(e, keys, R_NilValue, values, XLENGTH(keys), depth + 1);
-            return;
-        }
         if (zmp_is_class(x, "data.frame")) {
             zmp_encode_data_frame(e, x, depth);
             return;

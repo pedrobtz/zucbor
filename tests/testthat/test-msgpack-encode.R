@@ -204,6 +204,37 @@ test_that("msgpack_map keys are encoded unboxed whatever auto_unbox says (#59)",
   }
 })
 
+test_that("a msgpack_map or msgpack_ext of another shape is refused before it is read (#60)", {
+  map <- function(x) structure(x, class = "msgpack_map")
+  ext <- function(x) structure(x, class = "msgpack_ext")
+  bad <- list(
+    map(list()), map(list(keys = list(1L))),
+    map(list(keys = list(1L), values = list(2L), extra = "junk")),
+    map(list(list(1L), list(2L), "junk")), map(list(list(1L), list(2L))),
+    map(list(values = list(2L), keys = list(1L))), map(list(keys = list(1L), list(2L))),
+    map(list(keys = 1L, values = list(2L))), map(list(keys = list(1L, 2L), values = list(3L))),
+    map(1L), map("a"),
+    ext(list()), ext(list(type = 1L)), ext(list(type = 1L, data = raw(1), extra = 1)),
+    ext(list(data = raw(1), type = 1L)), ext(list(1L, raw(1))),
+    ext(list(type = "1", data = raw(1))), ext(list(type = 1:2, data = raw(1))),
+    ext(list(type = 1L, data = 1L)), ext(list(type = NA_integer_, data = raw(1))),
+    ext(list(type = 200L, data = raw(1))), ext(list(type = -129, data = raw(1))),
+    ext(list(type = 1.5, data = raw(1))), ext(1L))
+  local_mocked_s3_method("as_msgpack", "zmp_test_shape", function(x, ...) unclass(x)[[1]])
+  for (b in bad) {
+    label <- paste(deparse(unclass(b)), collapse = "")
+    for (x in list(b, list(b), list(k = b), structure(list(b), class = "zmp_test_shape"))) {
+      e <- expect_error(msgpack_encode(x), class = "zumsgpack_invalid_argument", info = label)
+      expect_identical(e$status, "ZMP_ERR_INVALID_VALUE", info = label)
+    }
+  }
+  # The constructors' own shapes, and the decoder's, are accepted.
+  expect_msgpack(map(list(keys = list(1L), values = list(2L))), "81 01 02")
+  expect_msgpack(ext(list(type = 5, data = raw(1))), "d4 05 00")
+  expect_identical(msgpack_encode(dec("81 01 02")), hex_raw("81 01 02"))
+  expect_identical(msgpack_encode(dec("d4 05 00")), hex_raw("d4 05 00"))
+})
+
 test_that("map order is the same whatever order the entries come in", {
   set.seed(1)
   keys <- c(letters, paste0(letters, letters), strrep("q", 40))

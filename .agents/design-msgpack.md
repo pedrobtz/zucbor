@@ -389,6 +389,13 @@ and the encoder checks a hand-built one again, both as
 written as given (2026-12-27, #57: the encoder must never write what its
 own decoder refuses).
 
+A `msgpack_map` or `msgpack_ext` is encoded only in the shape its
+constructor and the decoder build: a list of exactly two elements named
+`keys` and `values` (or `type` and `data`), in that order. Any other
+shape, swapped names included, is `zumsgpack_invalid_argument` before an
+element is read (2026-12-27, #60: the encoder read them by position, past
+the end of an empty one).
+
 ### 7.2 Known lossy conversions
 
 `zucbor` §7.4's table minus the rows for `undefined`, bignums and typed

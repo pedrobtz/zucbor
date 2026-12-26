@@ -33,8 +33,9 @@ outrank this file.
 As of 2026-12-26: the v0.1.0 API is complete (Stages 0 to 8, 2026-10-09),
 documented, and `R CMD check --as-cran` clean; submission is deferred.
 Stage 9 moved CI onto r-actions callers and the providers onto CRAN
-(zubin 0.1.0, zufast 0.1.1). Assurance, the full CI run, readiness and the
-review (Stages 10 to 13) are still to come.
+(zubin 0.1.0, zufast 0.1.1). Stage 10 closed the assurance gaps due for
+0.1.0 and deferred the rest. The full CI run, readiness and the review
+(Stages 11 to 13) are still to come.
 
 ## Versions and dependents
 
@@ -120,8 +121,10 @@ mutation driver without Mull.
   `tools/conformance.R`. `helper-expect.R`: bytes from hex (`hex_raw()`),
   a fault's class and fields (`fault_class()`, `fault_of()`),
   `expect_msgpack()` against checked-in bytes, the suite's rows (`suite()`),
-  and `skip_heavy()`. They live in helpers because `shuffle = TRUE`
-  reorders a test file's top-level definitions.
+  and `skip_heavy()`. `helper-local.R`: the helpers only one file uses
+  (`stream_of()`, `collect()`, `spec_formats()` and others). They live in
+  helpers because `shuffle = TRUE` reorders a test file's top-level
+  definitions, so no test file defines anything at its top level.
 - Heavy tests call `skip_heavy()` (`ZUMSGPACK_SKIP_HEAVY`), which gctorture
   sets. The suite takes about 11 s locally.
 

@@ -1,8 +1,10 @@
 # libFuzzer over the R-free check phase (roadmap Stages 7 and 9):
 # fuzz/fuzz_check.c with zucbor's invariants as its oracle, beyond "no
 # crash" (relaxing an option never rejects more, prefix, sequence and
-# stream agree, every proper prefix of an object is truncation), built
-# without R from zmp_walk.c, zmp_head.c, zmp_status.c and the arena. A pull
+# stream agree, every proper prefix of an object is truncation, every
+# fault's status is in R's list, a stream's max_size per object agrees with
+# the stream without it), built without R from zmp_walk.c, zmp_head.c,
+# zmp_status.c and the arena. A pull
 # request fuzzes briefly (profile quick); the weekly schedule, a dispatch
 # and a full-ci pull request run the long campaign on the cached corpus.
 # The canary that must crash first is gates.yaml's.
@@ -51,8 +53,14 @@ jobs:
       # The long run keeps going after a finding and reports every distinct
       # one; a pull request stops at the first, for a fast red.
       keep-going: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-      # Report only until Stage 10 sets a floor from the reach seen.
-      reach-floor: 0
+      # Reach counts the check phase, not the harness's arena, whose two
+      # unreached lines are its out-of-memory aborts.
+      reach-sources: src/zmp_walk.c src/zmp_head.c src/zmp_status.c
+      # A little under the reach seen (Stage 10, #36: 99.2% of the lines, the
+      # rest the standalone no-op interrupt check and a default: no head
+      # kind reaches), so a harness or seed change that stops reaching the
+      # walk goes red. A floor of 99.9 was seen to fail first.
+      reach-floor: 97
 
   # A red scheduled run otherwise notifies only whoever last edited the cron
   # line. This files one issue per distinct finding, labelled fuzz, with the

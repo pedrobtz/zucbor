@@ -1,7 +1,5 @@
 # Data frames, design section 6.4 (decoding) and 7.1 (encoding).
 
-records <- function(...) msgpack_encode(list(...))
-
 test_that("an array of str-keyed maps becomes a data frame with data_frame = TRUE", {
   x <- records(list(a = 1L, b = "x"), list(b = "y", c = TRUE), list(a = 2.5))
   df <- msgpack_decode(x, data_frame = TRUE)

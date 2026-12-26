@@ -29,6 +29,8 @@ CASES = {
     "container-count": ("dd ff ff ff ff", []),
     "depth": ("91" * 40 + "c0", ["--depth", "4"]),
     "trailing-bytes": ("c0 c0", []),
+    # Four bytes in a stream held to three per object (#35).
+    "size-per-object": ("93 01 02 03", ["--stream", "--size", "3"]),
 }
 
 SAN = "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"

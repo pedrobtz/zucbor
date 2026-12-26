@@ -1,7 +1,5 @@
 # The timestamp extension, design sections 6.1, 7.1 and 8 rule 5.
 
-ts_value <- function(sec, nsec) utc(sec + nsec / 1e9)
-
 test_that("every suite timestamp decodes to its instant, in UTC", {
   s <- suite()
   s <- s[s$type == "timestamp", ]
@@ -64,6 +62,23 @@ test_that("an instant beyond 64-bit seconds is unrepresentable", {
     expect_identical(e$status, "ZMP_ERR_UNREPRESENTABLE")
   }
   expect_msgpack(utc(-2^63), "c7 0c ff 00 00 00 00 80 00 00 00 00 00 00 00")
+})
+
+test_that("the last instant below 2^63 s encodes, on both sides of the bound (#42)", {
+  # 2^63 - 1024 is the largest double below 2^63; its seconds are
+  # 0x7ffffffffffffc00.
+  x <- utc(2^63 - 1024)
+  expect_msgpack(x, "c7 0c ff 00 00 00 00 7f ff ff ff ff ff fc 00")
+  expect_identical(msgpack_decode(msgpack_encode(x)), x)
+  expect_error(msgpack_encode(utc(2^63)), class = "zumsgpack_unrepresentable")
+  # The last whole day whose midnight is below 2^63 s, and the day after.
+  # Its midnight, 106751991167300 * 86400, rounds to the double
+  # 2^63 - 55296, 0x7fffffffffff2800; the next is 2^63 + 30720.
+  day <- floor(2^63 / 86400)
+  expect_identical(day, 106751991167300)
+  expect_msgpack(as.Date(day), "c7 0c ff 00 00 00 00 7f ff ff ff ff ff 28 00")
+  expect_identical(msgpack_decode(msgpack_encode(as.Date(day))), utc(day * 86400))
+  expect_error(msgpack_encode(as.Date(day + 1)), class = "zumsgpack_unrepresentable")
 })
 
 test_that("a timestamp is one level of depth, as on decode", {

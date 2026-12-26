@@ -37,7 +37,7 @@ with one sub-issue per stage.
 | 7 | [Hardening: fuzz, mutation, sanitizers, benchmarks](#stage-7--hardening-fuzz-mutation-sanitizers-benchmarks--m) | — | [#26](https://github.com/pedrobtz/zumsgpack/issues/26) | [#8](https://github.com/pedrobtz/zumsgpack/pull/8) | 2026-10-09 |
 | 8 | [Documentation and release preparation](#stage-8--documentation-and-release-preparation--s) | — | [#27](https://github.com/pedrobtz/zumsgpack/issues/27) | [#9](https://github.com/pedrobtz/zumsgpack/pull/9) | 2026-10-09 |
 | 9 | [CI on r-actions](#stage-9--ci-on-r-actions--m) | quick | [#28](https://github.com/pedrobtz/zumsgpack/issues/28) | [#34](https://github.com/pedrobtz/zumsgpack/pull/34) | 2026-12-26 |
-| 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | | |
+| 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | [#48](https://github.com/pedrobtz/zumsgpack/pull/48) | 2026-12-26 |
 | 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | | |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | | |
 | 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | | |
@@ -1140,6 +1140,80 @@ gap it names is closed or deferred with a reason.
 
 **Design.** §15.
 
+**What actually happened** (2026-12-26)
+
+- **#35 was a bug, fixed in the check.** `msgpack_read_seq(each =)` held
+  only the pending tail of a read to `max_size`, so an object that
+  arrived whole in one read reached `each` at any size. The stream mode
+  now walks at most `max_size` bytes of each object
+  (`zmp_check_opts.max_size`, guard `size-per-object`), so an object
+  longer than that is `ZMP_ERR_SIZE_LIMIT` at its offset however the
+  stream was cut, and the R tail check, unreachable now, is gone
+  (design §12). zucbor's `zu_read_each()` caps its buffer the same way.
+  The tests were red on main first, and red again with the guard
+  disabled. `probe --size` and `tools/run-mutation-check` carry the new
+  guard.
+- **#46 was found on the way and is not fixed here.** Objects before a
+  malformed one in the same read never reach `each`; those of earlier
+  reads do. What a stream delivers before an error is a decision (zucbor
+  delivers them, its #102), so it waits for its own change.
+- **#47 was fixed here.** `devtools::test(shuffle = TRUE)` failed on main:
+  five test files defined helpers at their top level, which the shuffle
+  reorders. They moved to `tests/testthat/helper-local.R`; three shuffled
+  runs passed.
+- **Mutation (#37): 60 survivors to 29, every one equivalent.** Mull,
+  dispatched on this branch before and after, killed 123 of 183 mutants
+  (67%, run 51987355947) and then 160 of 189 (84%, run 51991040637).
+  `fuzz/mutation_check.c` gained the answers that kill 32 of the 60:
+  duplicate keys of every kind and out of order, around the 16-key sort
+  threshold and across merge passes, truncation inside each head, item
+  limits inside scalar runs and their blocks, the stream's per-object
+  resets and size cap, and the plan's counts. Each survivor was first
+  applied by hand to the driver, which predicted the run exactly. The
+  six new mutants come from the #35 guard; five die, and the sixth is
+  the last row below.
+- **Reach (#36).** `reach-sources` counts the check phase (`zmp_walk.c`,
+  `zmp_head.c`, `zmp_status.c`), not the harness's arena. The quick run
+  reaches 99.2% of its 378 lines; the rest are line 109, the standalone
+  build's no-op interrupt check, and lines 276-277, a `default:` no head
+  kind reaches. `reach-floor: 97` sits under that and under the 98.7% to
+  99.2% of three fresh 30-second runs. A floor of 99.9 was seen to fail
+  (run 51991050559, on a branch since deleted). `fuzz/fuzz_check.c` also
+  requires every fault's status to be a listed one, and checks the
+  per-object cap against the uncapped stream.
+- **The straddles (#40, #41, #42)** went into `test-limits.R` and
+  `test-timestamp.R`, each seen to fail on a planted break:
+  `ZMP_MAX_DEPTH_CAP` at 1000, `budget = max_items + items`, and the
+  encoder's bound at the largest double below 2^63.
+- **#38, #39, #43 and #44 are deferred**, in the table at the end.
+
+The 29 surviving mutants, all in `zmp_walk.c`, and why each changes
+nothing the driver can see:
+
+<!-- markdownlint-disable MD013 -->
+| Line:column | Mutant | Why it is equivalent |
+| --- | --- | --- |
+| 108:16, 108:38, 108:50 | `/` to `*`, `!=` to `==` | When the interrupt check runs. It is a no-op in the standalone build Mull runs; `test-interrupt.R` shows an interrupt still unwinds in R |
+| 122:19 | `<` to `<=` | The shorter of two equal lengths is either |
+| 132:24, 138:32, 145:32 | `<` to `<=` | The kinds, signs or ext types differ on that line, so `<=` is `<` |
+| 132:24, 138:32, 145:32 | `<` to `>=` | Reverses one tier of the key order, which is still a total order: equal keys still sort side by side |
+| 158:11 | `<=` to `<`, `<=` to `>` | Which of two correct sorts takes a map; only the cost changes |
+| 170:11 | `>` to `>=` | The sort buffer is regrown at equal capacity; cost only |
+| 171:25 | `<` to `<=` | At `n == 2 * sort_cap` both arms are equal |
+| 175:34, 176:32, 177:37, 178:40 | `<` to `<=` | The extra pass or block copies nothing, or both arms are equal |
+| 205:40 | `>` to `>=` | Two keys never share an offset |
+| 205:78 | `-` to `+` | The other arm is unreachable: keys are pushed in input order and both sorts are stable, so `k[i]` is always the later |
+| 255:51 | `==` to `!=` | Flips true and false together, so which booleans are equal is unchanged |
+| 352:38 | `<` to `<=` | At `remaining == 65,536` both arms are equal |
+| 357:18 | `<` to `>=` | Turns the scalar fast path off; the general loop makes the same checks |
+| 357:32 | `<` to `>=` | The same |
+| 357:32 | `<` to `<=` | Reads one byte past the input, then breaks on `len - pos < hlen`; only a sanitizer would see it, and Mull runs none |
+| 359:26 | `>` to `>=` | `float 64` leaves the fast path for the general loop |
+| 359:51 | `<` to `<=` | A scalar that ends the input leaves the fast path for the general loop |
+| 369:15 | `<` to `<=` | One block per call to the fast path; the general loop goes on from there |
+| 503:40 | `>` to `>=` | At `len - start == max_size` the cap is the input's end either way |
+<!-- markdownlint-enable MD013 -->
+
 ---
 
 ## Stage 11 — Full CI · S
@@ -1234,12 +1308,18 @@ README.
 
 ## Deferred past 0.1.0, with the reason
 
+<!-- markdownlint-disable MD013 -->
 | Item | Why not now | What would bring it in |
 |---|---|---|
 | `msgpack_diagnose()` | MessagePack has no standard notation; one would be zumsgpack's invention (§2, D10) | A user who needs to read messages as text, and an agreed notation |
 | The pre-2013 `raw` compatibility reading | The current spec requires UTF-8 in `str` (D9) | A protocol that still speaks the old spec |
 | A `timestamp = "fields"` argument | The `"-1"` handler covers it (§18 Q1) | Repeated handler recipes in the wild |
 | A shared C core with `zucbor` | One format per package; a shared core is a provider with two consumers (§21) | Both packages released and the walks visibly drifting |
+| Python `msgpack` deciding which inputs are accepted (#38) | The proper-prefix rule, design §15's hostile list and the fuzz invariants already pin every refusal; a second decoder over the corpus needs its own harness and a rule list for each known difference | A wrongly accepted or refused form found anywhere, or a change to the walk's grammar |
+| A coverage-guided fuzz target for the build phase (#39) | The build sees only input the check accepted, and `embed-r` would link R into the target and turn LeakSanitizer off for R's heap | A build-phase defect on accepted input, or an r-actions fuzz runner with R that keeps LeakSanitizer |
+| The `INT_MAX`-byte `str` straddle on decode (#43) | About 4 GiB at peak, so it needs a scheduled heavy job; the default `max_size` of 64 MiB keeps every call far from it | A heavy-test job in CI |
+| The 2^32 - 1 length and count straddles on encode (#44) | Each case is gigabytes of R vector except perhaps an ALTREP sequence, so it also needs the heavy job | The same heavy-test job |
+<!-- markdownlint-enable MD013 -->
 
 ## Not planned
 

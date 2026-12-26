@@ -66,10 +66,13 @@ msgpack_read_seq <- function(file, ..., each = NULL, max_size = 64 * 1024^2) {
 # passed to each(), the rest kept for the next block. Each read is at least
 # as long as the tail already held, so an object larger than a block is
 # re-checked a logarithmic number of times, not once per block: the work
-# stays linear in its size. `chunk` is for tests, which feed the stream in
-# blocks of a few bytes.
+# stays linear in its size. The check holds each object to max_size, so an
+# object longer than that is refused whether it arrived in one block or in
+# many (#35), and the tail it leaves is never longer. `chunk` is for tests,
+# which feed the stream in blocks of a few bytes.
 zmp_read_stream <- function(con, each, max_size, args, call, chunk = 65536L) {
   opts <- do.call(zmp_stream_options, args)
+  limits <- c(opts$limits, as.numeric(max_size))
   tail <- raw()
   offset <- 0          # stream position of tail[1]
   n <- 0
@@ -84,7 +87,7 @@ zmp_read_stream <- function(con, each, max_size, args, call, chunk = 65536L) {
       if (eof) break
       next
     }
-    res <- .Call(zmp_decode_raw, tail, opts$codes, opts$limits, call, opts$handlers)
+    res <- .Call(zmp_decode_raw, tail, opts$codes, limits, call, opts$handlers)
     if (!is.null(res[[1L]])) {
       fault <- res[[1L]]
       fault$offset <- fault$offset + offset
@@ -98,12 +101,6 @@ zmp_read_stream <- function(con, each, max_size, args, call, chunk = 65536L) {
     if (consumed > 0) {
       tail <- tail[-seq_len(consumed)]
       offset <- offset + consumed
-    }
-    # One object, pending, larger than max_size: it can never be decoded.
-    if (length(tail) > max_size) {
-      fault <- zmp_size_fault(max_size)
-      fault$offset <- offset
-      zmp_raise_fault(fault, call)
     }
     if (eof) {
       if (length(tail)) {

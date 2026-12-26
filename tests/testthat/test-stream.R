@@ -1,20 +1,5 @@
 # msgpack_read_seq(each =): design section 10 and roadmap Stage 5.
 
-stream_of <- function(bytes, chunk, each = function(v) NULL, ...) {
-  con <- rawConnection(bytes)
-  on.exit(close(con))
-  args <- list(...)
-  zmp_read_stream(con, each, max_size = args$max_size %||% (64 * 1024^2),
-                  args[setdiff(names(args), "max_size")], call = NULL, chunk = chunk)
-}
-`%||%` <- function(a, b) if (is.null(a)) b else a
-
-collect <- function(bytes, chunk, ...) {
-  out <- list()
-  n <- stream_of(bytes, chunk, function(v) out[[length(out) + 1L]] <<- list(v), ...)
-  list(n = n, values = lapply(out, `[[`, 1L))
-}
-
 test_that("every suite encoding, fed in blocks of 1, 2, 3 and 7 bytes, is itself", {
   s <- suite()
   bytes <- unlist(lapply(s$hex, hex_raw))
@@ -63,6 +48,39 @@ test_that("limits apply to each object, not the stream", {
                     class = "zumsgpack_size_limit")
   expect_identical(e$offset, as.numeric(length(one)))
   expect_error(stream_of(hex_raw("91 91 c0"), 1L, max_depth = 1L), class = "zumsgpack_depth_limit")
+})
+
+test_that("#35: each object is held to max_size in one block, byte by byte and across two", {
+  # A one-byte object before it, so the fault's offset is not 0. A bin 8 of
+  # n bytes is n + 2 bytes on the wire.
+  pre <- hex_raw("07")
+  limit <- 20
+  for (size in limit + -1:1) {
+    payload <- as.raw(seq_len(size - 2L))
+    bytes <- c(pre, msgpack_encode(payload))
+    path <- withr::local_tempfile(fileext = ".msgpack")
+    writeBin(bytes, path)
+    for (chunk in c(65536L, 1L, length(pre) + limit %/% 2L)) {
+      info <- sprintf("an object of %d bytes, max_size %d, blocks of %d", size, limit, chunk)
+      got <- list()
+      each <- function(v) got[[length(got) + 1L]] <<- v
+      res <- if (chunk == 65536L) {
+        tryCatch(msgpack_read_seq(path, max_size = limit, each = each), error = identity)
+      } else {
+        tryCatch(stream_of(bytes, chunk, each, max_size = limit), error = identity)
+      }
+      if (size <= limit) {
+        expect_identical(res, 2, info = info)
+        expect_identical(got, list(7L, payload), info = info)
+      } else {
+        expect_s3_class(res, "zumsgpack_size_limit")
+        expect_identical(res$offset, as.numeric(length(pre)), info = info)
+        expect_identical(res$limit_value, limit, info = info)
+        # Nothing of the object reached each, only what came before it.
+        expect_true(all(vapply(got, identical, logical(1), 7L)), info = info)
+      }
+    }
+  }
 })
 
 test_that("a head claiming 4 GiB is refused at max_size, not read to the end", {

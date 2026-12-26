@@ -1,10 +1,3 @@
-# The hex column of an annotation, joined, is the input: every byte exactly once.
-annotated_bytes <- function(a) {
-  # offset, two spaces, hex pairs separated by single spaces, then padding.
-  hex <- sub("^\\s*[0-9]+  ((?:[0-9a-f]{2} ?)+).*$", "\\1", unclass(a), perl = TRUE)
-  hex_raw(paste(hex, collapse = " "))
-}
-
 test_that("every suite encoding annotates with each byte exactly once", {
   s <- suite()
   ok <- vapply(s$hex, function(h) {

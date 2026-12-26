@@ -44,6 +44,9 @@ typedef struct {
     uint64_t max_items;     /* UINT64_MAX for Inf */
     int duplicate_keys;     /* nonzero: accept them */
     int mode;               /* ZMP_MODE_* */
+    size_t max_size;        /* ZMP_MODE_STREAM: bytes of each object, SIZE_MAX
+                             * for Inf. The other modes ignore it: their
+                             * max_size is the whole input's, checked in R. */
 } zmp_check_opts;
 
 /* Why a check failed. status is one of the ZMP_ERR_* names below; R maps it

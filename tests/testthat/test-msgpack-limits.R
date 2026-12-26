@@ -47,6 +47,85 @@ test_that("max_depth counts arrays, maps and exts, and 1023 is the ceiling", {
                   "zumsgpack_depth_limit")
 })
 
+test_that("the 1023 ceiling is straddled on decode, encode, annotate and the stream (#40)", {
+  # The ceiling is written twice, in C and in R; they must agree.
+  cap <- zumsgpack_info()$max_depth_cap
+  expect_identical(cap, 1023L)
+  expect_identical(zmp_max_depth_cap(), cap)
+  nests <- list(
+    arrays = function(n) c(rep(as.raw(0x91), n), as.raw(0xc0)),
+    maps = function(n) c(rep(hex_raw("81 a1 61"), n), as.raw(0xc0))
+  )
+  for (kind in names(nests)) {
+    at <- nests[[kind]](cap)
+    over <- nests[[kind]](cap + 1L)
+    path <- withr::local_tempfile(fileext = ".msgpack")
+    writeBin(at, path)
+    for (df in c(FALSE, TRUE)) {
+      v <- msgpack_decode(at, max_depth = cap, data_frame = df)
+      expect_identical(msgpack_encode(v, max_depth = cap), at, info = kind)
+      expect_error(msgpack_encode(list(v), max_depth = cap), class = "zumsgpack_depth_limit")
+      e <- expect_error(msgpack_decode(over, max_depth = cap, data_frame = df),
+                        class = "zumsgpack_depth_limit")
+      expect_identical(e$limit_value, as.numeric(cap), info = kind)
+    }
+    # Here every byte is a line of its own: a head, or a str's one byte.
+    expect_length(msgpack_annotate(at, max_depth = cap), length(at))
+    expect_error(msgpack_annotate(over, max_depth = cap), class = "zumsgpack_depth_limit")
+    got <- list()
+    expect_identical(msgpack_read_seq(path, max_depth = cap,
+                                      each = function(x) got[[1L]] <<- x), 1)
+    expect_identical(got[[1L]], msgpack_decode(at, max_depth = cap), info = kind)
+    writeBin(over, path)
+    expect_error(msgpack_read_seq(path, max_depth = cap, each = identity),
+                 class = "zumsgpack_depth_limit")
+    # One over the ceiling is an argument error on every path.
+    for (f in list(function() msgpack_decode(at, max_depth = cap + 1L),
+                   function() msgpack_encode(1L, max_depth = cap + 1L),
+                   function() msgpack_annotate(at, max_depth = cap + 1L),
+                   function() msgpack_validate(at, max_depth = cap + 1L),
+                   function() msgpack_read_seq(path, max_depth = cap + 1L, each = identity))) {
+      expect_error(f(), class = "zumsgpack_invalid_argument")
+    }
+  }
+})
+
+test_that("max_items is straddled inside a scalar run and across its blocks (#41)", {
+  # The run counts a block of up to 65,536 fixed-size scalars at a time,
+  # never more than the budget plus one, so a fault names the element that
+  # crossed the limit: in an array 32 of n fixints the k-th element is the
+  # (k + 1)-th object, at offset 4 + k.
+  n <- 70000
+  x <- c(hex_raw("dd 00 01 11 70"), rep(as.raw(0x01), n))
+  floats <- hex_raw("93", rep("cb 00 00 00 00 00 00 00 00", 3))
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  where <- function(f) {
+    r <- tryCatch(f(), zumsgpack_error = identity)
+    if (inherits(r, "zumsgpack_item_limit")) r$offset
+    else if (inherits(r, "error")) class(r)[1L] else "ok"
+  }
+  cases <- list(
+    list(hex_raw("93 01 02 03"), 2, 2), list(hex_raw("93 01 02 03"), 3, 3),
+    list(hex_raw("93 01 02 03"), 4, "ok"),
+    list(x, n + 2, "ok"), list(x, n + 1, "ok"), list(x, n, 70004),
+    list(x, 66000, 66004), list(x, 65537, 65541), list(x, 65536, 65540),
+    list(x, 65535, 65539),
+    list(floats, 2, 10), list(floats, 3, 19), list(floats, 4, "ok")
+  )
+  for (cs in cases) {
+    bytes <- cs[[1L]]
+    lim <- cs[[2L]]
+    writeBin(bytes, path)
+    info <- sprintf("%d bytes at max_items %s", length(bytes), format(lim, scientific = FALSE))
+    expect_identical(where(function() msgpack_validate(bytes, max_items = lim, error = TRUE)),
+                     cs[[3L]], info = info)
+    expect_identical(where(function() msgpack_decode(bytes, max_items = lim)), cs[[3L]], info = info)
+    expect_identical(where(function() msgpack_read_seq(path, max_items = lim, each = identity)),
+                     cs[[3L]], info = info)
+  }
+  expect_identical(msgpack_decode(x, max_items = n + 1), rep(1L, n))
+})
+
 test_that("max_items counts every object", {
   x <- hex_raw("93 01 02 03")     # four objects
   expect_true(msgpack_validate(x, max_items = 4))
@@ -69,6 +148,41 @@ test_that("max_size is checked before the walk", {
   expect_identical(e$limit, "max_size")
   expect_identical(e$limit_value, 3)
   expect_true(msgpack_validate(hex_raw("93 01 02 03"), max_size = 4))
+})
+
+test_that("#35: max_size is straddled on every path that reads an input", {
+  # One object of max_size - 1, max_size and max_size + 1 bytes: a bin 8 of
+  # n bytes is n + 2 on the wire. msgpack_read_seq(each =) holds each object
+  # to the limit, the others the whole input; here they are the same.
+  limit <- 20
+  for (size in limit + -1:1) {
+    x <- msgpack_encode(as.raw(seq_len(size - 2L)))
+    expect_length(x, size)
+    path <- withr::local_tempfile(fileext = ".msgpack")
+    writeBin(x, path)
+    paths <- list(
+      decode = function() msgpack_decode(x, max_size = limit),
+      decode_seq = function() msgpack_decode_seq(x, max_size = limit),
+      decode_prefix = function() msgpack_decode_prefix(x, max_size = limit),
+      validate = function() msgpack_validate(x, max_size = limit, error = TRUE),
+      annotate = function() msgpack_annotate(x, max_size = limit),
+      read = function() msgpack_read(path, max_size = limit),
+      read_seq = function() msgpack_read_seq(path, max_size = limit),
+      read_seq_each = function() msgpack_read_seq(path, max_size = limit, each = identity)
+    )
+    for (p in names(paths)) {
+      info <- sprintf("%s, an input of %d bytes, max_size %d", p, size, limit)
+      res <- tryCatch(paths[[p]](), error = identity)
+      if (size <= limit) {
+        expect_false(inherits(res, "error"), info = info)
+      } else {
+        expect_s3_class(res, "zumsgpack_size_limit")
+        expect_identical(res$limit, "max_size", info = info)
+        expect_identical(res$limit_value, limit, info = info)
+      }
+    }
+    expect_identical(msgpack_validate(x, max_size = limit), size <= limit)
+  }
 })
 
 test_that("limits must be positive whole numbers", {

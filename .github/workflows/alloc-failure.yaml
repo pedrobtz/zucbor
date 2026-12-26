@@ -34,7 +34,9 @@ jobs:
       run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R
       # Starting R and attaching the package sit under the floor.
       baseline-run: R_ENABLE_JIT=0 Rscript -e "library(zumsgpack)"
-      expect-pattern: "[Cc]annot allocate|[Cc]ould not allocate|[Oo]ut of memory|memory exhausted|not enough memory for the encoding"
+      # R's own allocation errors, rawConnection()'s "allocation of raw
+      # connection failed" among them, and zumsgpack's.
+      expect-pattern: "[Cc]annot allocate|[Cc]ould not allocate|allocation of .* failed|[Oo]ut of memory|memory exhausted|not enough memory for the encoding"
       target-pattern: "not enough memory for the encoding|cannot allocate memory block"
       # R's TRE regex compiler and gzfile() crash on a failed allocation
       # themselves; a crash under .Call() into zumsgpack still fails.

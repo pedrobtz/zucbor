@@ -8,6 +8,7 @@
 # mull-runner; their oracles are the R suite's. Reported, never gated: the
 # survivors want reading. Slow, so weekly and on dispatch only.
 on:
+  pull_request:  # TEMPORARY (#28): one run on this pull request
   schedule:
     - cron: "28 7 * * 6"
   workflow_dispatch:

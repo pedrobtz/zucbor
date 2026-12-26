@@ -39,7 +39,7 @@ with one sub-issue per stage.
 | 9 | [CI on r-actions](#stage-9--ci-on-r-actions--m) | quick | [#28](https://github.com/pedrobtz/zumsgpack/issues/28) | [#34](https://github.com/pedrobtz/zumsgpack/pull/34) | 2026-12-26 |
 | 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | [#48](https://github.com/pedrobtz/zumsgpack/pull/48) | 2026-12-26 |
 | 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | [#49](https://github.com/pedrobtz/zumsgpack/pull/49) | 2026-12-26 |
-| 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | | |
+| 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | [#50](https://github.com/pedrobtz/zumsgpack/pull/50) | 2026-12-26 |
 | 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | | |
 <!-- markdownlint-enable MD013 -->
 
@@ -962,19 +962,19 @@ into `/dev/` and the released docs stay at the root.
 
 | # | Criterion | Verified by |
 |---|---|---|
-| 1 | Builds everywhere with `zubin` and `zufast` from CRAN and nothing else at run time | **Not yet.** Builds on the full `R-CMD-check` matrix (macOS, Windows, Ubuntu release and oldrel-1, R-devel GCC 16 and clang 23 containers) with both providers from GitHub through `Remotes:`; nothing is needed at run time (`LinkingTo` only, no `Imports`). The CRAN half waits for the providers' releases |
-| 2 | No R object is allocated before the check phase has passed | Structural: `src/zmp_walk.c` compiles with no R headers (`tools/build-standalone`, the `standalone` job, the fuzz build), so it cannot allocate one. Behavioural: `test-limits.R`, a 4 GiB `str` head, 2^32 − 1-element array and map heads, and a `max_items` flood, all refused |
-| 3 | Every oversized, deep, truncated or malformed input fails through a classed `zumsgpack_error`; the fuzz gate has been seen to fail on its canary | `test-validate.R` (every proper prefix of every suite encoding, every invalid UTF-8 class, every timestamp fault), `test-limits.R`, `test-head.R` (all 256 lone bytes); `tools/run-fuzz`, whose canary must crash first, nightly on a cached corpus, plus a local ASan/UBSan replay of 1,008,513 inputs; `tools/run-standalone`; `tools/run-mutation-check` |
+| 1 | Builds everywhere with `zubin` and `zufast` from CRAN and nothing else at run time | The full `R-CMD-check` profile (macOS, Windows release and R-devel, Ubuntu release and oldrel-1, R-devel ubuntu-gcc16, ubuntu-clang and clang23 containers), where every leg installs zubin 0.1.0 and zufast 0.1.1 from CRAN (no `Remotes:`, no `Additional_repositories`). Nothing is needed at run time (`LinkingTo` only, no `Imports`) |
+| 2 | No R object is allocated before the check phase has passed | Structural: `src/zmp_walk.c` compiles with no R headers (`tools/build-standalone`, the `gates` workflow's standalone build, the fuzz build), so it cannot allocate one. Behavioural: `test-limits.R`, a 4 GiB `str` head, 2^32 − 1-element array and map heads, and a `max_items` flood, all refused |
+| 3 | Every oversized, deep, truncated or malformed input fails through a classed `zumsgpack_error`; the fuzz gate has been seen to fail on its canary | `test-validate.R` (every proper prefix of every suite encoding, every invalid UTF-8 class, every timestamp fault), `test-limits.R`, `test-head.R` (all 256 lone bytes); `tools/run-fuzz`, whose canary must crash first, weekly on a cached corpus, plus a local ASan/UBSan replay of 1,008,513 inputs; `tools/run-standalone`; `tools/run-mutation-check` |
 | 4 | Duplicate keys are rejected by value by default | `test-duplicate-keys.R`, every comparison class including a positive value in a signed form and `float 32` against `float 64`; the `duplicate-keys` mutation case |
 | 5 | Encoding is deterministic by §8, byte-identical across platforms | `test-encode.R` (1,094 bytes) and `test-handlers.R` (232 bytes): checked-in encodings compared on every CI platform; `test-roundtrip.R`, 300 generated values each encoded twice; the NaN and nanosecond rules written into §8 |
 | 6 | Every case of the two interop corpora passes in both directions | `test-decode.R` and `test-timestamp.R` (every suite encoding), `test-roundtrip.R` (every suite case re-encodes to one of its encodings); `test-conformance.R` (all 91 Python objects decode to Python's own reading); the `conformance` job, where Python reads zumsgpack's encoding of every §7.1 row, with one rule-attributed difference (Python refuses the reserved ext types) |
 | 7 | Every documented mapping row has a test, and the three copies of each table agree | `test-decode.R` (§6.1), `test-encode.R` and `test-timestamp.R` (§7.1), `test-dataframe.R` (§6.4), `test-roundtrip.R` (§7.2) against `?msgpack_decode`, `?msgpack_encode` and design §6–§7. Agreement of the three copies is checked by review, not by a tool |
 | 8 | The round-trip properties hold across the corpus | `test-roundtrip.R`; `test-conformance.R`, where every Python object that is not a fixed point has a stated cause and the test pins exactly that set |
 | 9 | `R CMD check --as-cran` clean everywhere; `R_init_zumsgpack` is the only export; no stdio or exit symbols | The CI matrix; `tools/check-symbols` in the `gates` workflow, seen to fail on a planted `fprintf(stderr, …)` and a planted export |
-| 10 | The consumer fixture builds against the providers' CRAN tarballs | **Not yet**, for the reason in row 1: there are no CRAN tarballs to build against |
+| 10 | The consumer fixture builds against the providers' CRAN tarballs | zumsgpack has no C API and no downstream consumer, so the consumer of the providers' headers is its own build. Checked 2026-12-26: `zubin_0.1.0.tar.gz` and `zufast_0.1.1.tar.gz` downloaded from CRAN, installed from source into an empty library, and `R CMD check --as-cran` run against that library; the CI legs of row 1 build against the same releases |
 
-Writing it out found two criteria (1 and 10) that cannot be met until the
-providers are released, one (7) that nothing checks mechanically, and one
+Writing it out found two criteria (1 and 10) that could not be met until the
+providers were released (met in Stage 12), one (7) that nothing checks mechanically, and one
 (3) met for fuzzing only as far as the nightly job has run. Each is
 stated as such rather than claimed.
 

@@ -1,4 +1,4 @@
-# zumsgpack 0.0.0.9000
+# zumsgpack 0.1.0
 
 * Package identity: `zumsgpack_info()`, and links to zufast and zubin
   through `LinkingTo` (roadmap Stage 0).
@@ -41,8 +41,8 @@
   getting-started article and an examples article (roadmap Stage 8).
 * `msgpack_read()` and `msgpack_read_seq()` raise `zumsgpack_io_error`,
   with the cause, for a URL or file that cannot be opened, such as an HTTP
-  404, instead of an unclassed error after a warning. The failed connection
-  is closed at once (zuxml#74).
+  404, instead of an error with no class after a warning. The failed
+  connection is closed at once.
 * `msgpack_read_seq(each =)` holds every object to `max_size`, as
   documented, however the stream arrives: an object longer than `max_size`
   is now `zumsgpack_size_limit` at its offset, and never reaches `each`,

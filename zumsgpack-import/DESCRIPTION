@@ -1,6 +1,6 @@
 Package: zumsgpack
 Title: Deterministic and Secure 'MessagePack' Encoding and Decoding
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: 
     person("Pedro", "Baltazar", , "pedrobtz@gmail.com",
            role = c("aut", "cre", "cph"))
@@ -30,4 +30,4 @@ Config/testthat/edition: 3
 Encoding: UTF-8
 Language: en-GB
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.1

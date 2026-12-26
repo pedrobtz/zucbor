@@ -1,22 +1,36 @@
+## Submission
+
+This is the first submission of zumsgpack to CRAN.
+
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
 
-* This is a new release.
+* New submission.
 
 ## Test environments
 
-* GitHub Actions: macOS (R release), Windows (R release), Ubuntu (R release
-  and oldrel-1), and R-devel containers matching CRAN's
-  r-devel-linux-x86_64-debian-gcc and -debian-clang flavours.
-* Native-code checks on every change: ASan and UBSan (gcc and clang),
-  valgrind, gctorture, rchk and LTO.
+GitHub Actions, `R CMD check --as-cran`:
+
+* macOS, R release
+* Windows, R release and R-devel
+* Ubuntu, R release and oldrel-1
+* R-devel containers: ubuntu-gcc16, ubuntu-clang and clang23
+
+Native-code checks, also on GitHub Actions:
+
+* ASan and UBSan, gcc and clang
+* valgrind, rchk, LTO, gcc's `-fanalyzer`
+* rcnst, rlibro and vnu
+* gctorture at step 100
+* libFuzzer over the parser, and allocation-failure injection
 
 ## Dependencies
 
 The package uses the header-only C libraries of two packages by the same
-maintainer through `LinkingTo` alone: zufast and zubin. Both were submitted
-to CRAN first, and this package was checked against their CRAN releases.
+maintainer through `LinkingTo` alone: zufast and zubin. Both are on CRAN,
+and this package was checked against their CRAN releases (zufast 0.1.1,
+zubin 0.1.0).
 
 ## Compiled code
 

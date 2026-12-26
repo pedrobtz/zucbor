@@ -1240,19 +1240,28 @@ on the code as Stages 9 and 10 left it.
   the merge commit, and a dispatched step-100 gctorture run green on the
   pull request's last commit.
 
-
 **What actually happened**
 
 - The full set, dispatched on `main` at 893b66d (Stage 10's merge) on
-  2026-12-26, found nothing: R-CMD-check full profile, every leg and
-  Windows R-devel ([51993955364](https://github.com/pedrobtz/zumsgpack/actions/runs/51993955364)); native-checks with
-  ASan, valgrind and cran-special ([51993959662](https://github.com/pedrobtz/zumsgpack/actions/runs/51993959662));
-  gctorture at step 100 ([51993963811](https://github.com/pedrobtz/zumsgpack/actions/runs/51993963811)); the
-  30-minute fuzz campaign ([51993967984](https://github.com/pedrobtz/zumsgpack/actions/runs/51993967984));
-  alloc-failure ([51993971705](https://github.com/pedrobtz/zumsgpack/actions/runs/51993971705)); and gates
-  ([51993976505](https://github.com/pedrobtz/zumsgpack/actions/runs/51993976505)). No `gctorture` or `fuzz` issue
-  was open, and #30 had no comments. The stage's pull request therefore
+  2026-12-26, found nothing (run ids below). No `gctorture` or `fuzz`
+  issue was open, and #30 had no comments, so the stage's pull request
   carries only this update; its code is 893b66d's.
+
+  | Workflow | Run |
+  | --- | --- |
+  | R-CMD-check, full profile with Windows R-devel | [51993955364][r51993955364] |
+  | native-checks: ASan, valgrind, cran-special | [51993959662][r51993959662] |
+  | gctorture at step 100 | [51993963811][r51993963811] |
+  | fuzz, the 30-minute campaign | [51993967984][r51993967984] |
+  | alloc-failure | [51993971705][r51993971705] |
+  | gates | [51993976505][r51993976505] |
+
+[r51993955364]: https://github.com/pedrobtz/zumsgpack/actions/runs/51993955364
+[r51993959662]: https://github.com/pedrobtz/zumsgpack/actions/runs/51993959662
+[r51993963811]: https://github.com/pedrobtz/zumsgpack/actions/runs/51993963811
+[r51993967984]: https://github.com/pedrobtz/zumsgpack/actions/runs/51993967984
+[r51993971705]: https://github.com/pedrobtz/zumsgpack/actions/runs/51993971705
+[r51993976505]: https://github.com/pedrobtz/zumsgpack/actions/runs/51993976505
 
 **Design.** —
 

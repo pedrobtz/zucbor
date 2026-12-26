@@ -1099,6 +1099,16 @@ which this stage runs on new callers without changing.
   (standalone, lint with gcc and clang, guards, the canary through
   `tools/run-fuzz --canary-only`). The canary stays here because
   `fuzz.yml` has no input for a target that must crash.
+- **Measured once on the pull request** (#34), with alloc-failure and
+  mutation run on it for that push only: alloc-failure swept all 568
+  positions above the floor, every failure handled, 16 reaching
+  zumsgpack's or R's block allocation, so `min-target-hits` is 12; it
+  also found that `rawConnection()` fails with "allocation of raw
+  connection failed", which `expect-pattern` now accepts. Mull killed 123
+  of 183 mutants (67%); the 60 survivors, all in `zmp_walk.c`, are for
+  Stage 10 to read. The quick fuzz run reached 99.2% of `zmp_walk.c`'s
+  lines and 95.6% of its branch outcomes; `zmp_status.c` is not called
+  by the harness. `reach-floor` stays 0 for Stage 10 to set.
 
 ---
 

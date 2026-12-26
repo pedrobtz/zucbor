@@ -24,11 +24,9 @@ concurrency:
 
 jobs:
   alloc-failure:
-    # TEMPORARY (#28): `|| true`, one run on this pull request for the hit count.
     if: >-
       github.event_name != 'pull_request'
       || contains(github.event.pull_request.labels.*.name, 'full-ci')
-      || true
     uses: pedrobtz/r-actions/.github/workflows/alloc-failure.yml@v1
     with:
       run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R

@@ -469,6 +469,14 @@ enumerator, since there is no vendored library's table to map.
 per object, per top-level object in a stream), `max_cells` (1e7).
 Depth counts arrays, maps and exts (an ext is one level, as a tag is).
 
+In a stream (`msgpack_read_seq(each =)`), `max_size` is per object too,
+and the check enforces it: the stream mode walks at most `max_size` bytes
+of each object, so an object cut short by the limit rather than by the
+input is `ZMP_ERR_SIZE_LIMIT` at its offset, before anything of it is
+built, whether it arrived in one read or in many. (Decided 2026-12-26,
+roadmap Stage 10, #35: the reader had tested only the pending tail, which
+let an object that arrived whole through.)
+
 Two MessagePack specifics:
 
 - **Length headers are 32-bit**, so the worst case a header can claim

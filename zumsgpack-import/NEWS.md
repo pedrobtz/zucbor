@@ -43,3 +43,8 @@
   with the cause, for a URL or file that cannot be opened, such as an HTTP
   404, instead of an unclassed error after a warning. The failed connection
   is closed at once (zuxml#74).
+* `msgpack_read_seq(each =)` holds every object to `max_size`, as
+  documented, however the stream arrives: an object longer than `max_size`
+  is now `zumsgpack_size_limit` at its offset, and never reaches `each`,
+  also when all of it comes in one read. Before, only an object split
+  across reads was refused (#35).

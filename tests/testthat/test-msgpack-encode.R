@@ -95,6 +95,23 @@ test_that("factors are their labels", {
   expect_msgpack(factor("a"), "a1 61")
 })
 
+test_that("a factor's NA level is nil, as its label is (#53)", {
+  f <- factor(c("a", NA), exclude = NULL)
+  expect_true(anyNA(levels(f)))
+  expect_msgpack(f, "92 a1 61 c0")
+  expect_identical(msgpack_encode(f), msgpack_encode(as.character(f)))
+  g <- addNA(factor(c("b", NA)))
+  expect_msgpack(g, "92 a1 62 c0")
+  expect_identical(msgpack_encode(g), msgpack_encode(as.character(g)))
+  # As a scalar, a named factor, a data frame column and a map key.
+  expect_msgpack(f[2], "c0")
+  expect_msgpack(stats::setNames(f, c("x", "y")), "82 a1 78 a1 61 a1 79 c0")
+  df <- data.frame(f = f)
+  expect_msgpack(df, "92 81 a1 66 a1 61 81 a1 66 c0")
+  expect_identical(msgpack_encode(df), msgpack_encode(data.frame(f = as.character(f))))
+  expect_msgpack(msgpack_map(list(f[2]), list(1L)), "81 c0 01")
+})
+
 test_that("msgpack_bigint is an integer within 64 bits, refused beyond", {
   expect_msgpack(msgpack_bigint("18446744073709551615"), "cf ff ff ff ff ff ff ff ff")
   expect_msgpack(msgpack_bigint("-9223372036854775808"), "d3 80 00 00 00 00 00 00 00")

@@ -465,7 +465,12 @@ void zmp_encode_element(zmp_encoder *e, SEXP x, R_xlen_t i, int depth)
             SEXP levels = Rf_getAttrib(x, R_LevelsSymbol);
             if (TYPEOF(levels) != STRSXP || v < 1 || v > LENGTH(levels))
                 zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "a factor code has no level");
-            zmp_put_str(e, STRING_ELT(levels, v - 1));
+            /* An NA level (exclude = NULL, addNA()) is NA, as its label is (#53). */
+            SEXP level = STRING_ELT(levels, v - 1);
+            if (level == NA_STRING)
+                zmp_put_byte(e, 0xc0);
+            else
+                zmp_put_str(e, level);
         } else {
             zmp_put_int(e, v < 0, v < 0 ? (uint64_t) (-1 - (int64_t) v) : (uint64_t) v);
         }

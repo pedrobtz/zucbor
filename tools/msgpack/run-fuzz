@@ -2,6 +2,9 @@
 # libFuzzer over the R-free check phase (roadmap Stage 7).
 #
 #   tools/run-fuzz [seconds]       fuzz fuzz_check for that long (default 60)
+#   tools/run-fuzz --canary-only   the canary alone, under libFuzzer: the
+#                                  gate gates.yaml runs, beside fuzz.yaml's
+#                                  r-actions campaign over fuzz_check
 #   tools/run-fuzz --replay [n]    no libFuzzer: ASan + UBSan replay of the
 #                                  seeds and n random mutations of each
 #
@@ -20,7 +23,7 @@ INC="-DZMP_STANDALONE -Isrc -I$ZUFAST_INCLUDE"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p fuzz/corpus fuzz/artifacts
-Rscript tools/fuzz-seeds.R "$WORK/seeds" >/dev/null
+${PYTHON:-python3} -I tools/fuzz-seeds.py "$WORK/seeds" >/dev/null
 
 if [ "${1:-}" = "--replay" ]; then
   N=${2:-1000}
@@ -46,6 +49,7 @@ if [ "$status" = 0 ]; then
   exit 2
 fi
 echo "==> the canary crashed (exit $status), as it must"
+if [ "${1:-}" = "--canary-only" ]; then exit 0; fi
 
 $CC $SAN -fsanitize=fuzzer $INC $SRC fuzz/fuzz_check.c -o "$WORK/check" -lm
 status=0

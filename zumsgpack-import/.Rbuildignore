@@ -12,3 +12,8 @@
 ^cran-comments\.md$
 ^\.covrignore$
 ^vignettes/articles$
+^\.superpowers$
+^\.worktrees$
+^CLAUDE\.md$
+^AGENTS\.md$
+^CRAN-SUBMISSION$

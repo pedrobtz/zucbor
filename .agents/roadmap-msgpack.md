@@ -36,7 +36,7 @@ with one sub-issue per stage.
 | 6 | [Data frames, annotate, conformance corpus](#stage-6--data-frames-annotate-conformance-corpus--m) | — | [#25](https://github.com/pedrobtz/zumsgpack/issues/25) | [#7](https://github.com/pedrobtz/zumsgpack/pull/7) | 2026-10-09 |
 | 7 | [Hardening: fuzz, mutation, sanitizers, benchmarks](#stage-7--hardening-fuzz-mutation-sanitizers-benchmarks--m) | — | [#26](https://github.com/pedrobtz/zumsgpack/issues/26) | [#8](https://github.com/pedrobtz/zumsgpack/pull/8) | 2026-10-09 |
 | 8 | [Documentation and release preparation](#stage-8--documentation-and-release-preparation--s) | — | [#27](https://github.com/pedrobtz/zumsgpack/issues/27) | [#9](https://github.com/pedrobtz/zumsgpack/pull/9) | 2026-10-09 |
-| 9 | [CI on r-actions](#stage-9--ci-on-r-actions--m) | quick | [#28](https://github.com/pedrobtz/zumsgpack/issues/28) | | |
+| 9 | [CI on r-actions](#stage-9--ci-on-r-actions--m) | quick | [#28](https://github.com/pedrobtz/zumsgpack/issues/28) | [#34](https://github.com/pedrobtz/zumsgpack/pull/34) | 2026-12-26 |
 | 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | | |
 | 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | | |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | | |
@@ -1069,6 +1069,46 @@ still run, in one gated workflow of the package's own.
 
 **Design.** [§14](design.md) (dependencies, symbols) and §15 (testing),
 which this stage runs on new callers without changing.
+
+**What actually happened** (2026-12-26)
+
+- **The seeds have a Python twin.** r-actions' fuzz and mutation runners
+  have no R (the Ubuntu 24.04 image lists none, and `fuzz.yml` installs it
+  only for `embed-r`). `embed-r` would have linked libR into the target
+  and turned LeakSanitizer off for R's heap, so `tools/fuzz-seeds.py`
+  (standard library only) writes the seeds instead, through `fuzz.yml`'s
+  `pre-build`, and is now the generator for `tools/run-fuzz`,
+  `tools/run-standalone` and the mutation driver too. `tools/fuzz-seeds.R`
+  stays, because `tools/sanitizer-exercise.R` runs in the ASan containers
+  with base R and no Python. So that the two cannot drift,
+  `tools/check-seeds` (in `gates.yaml`) requires them to write the same
+  2,013 files, byte for byte, and was seen to fail on a planted
+  difference.
+- **The mutation driver is `fuzz/mutation_check.c`**, built by
+  `tools/ci/mutation-build.sh` with zufast's headers from its 0.1.1
+  release commit, since the runner has no R. It asserts answers, not
+  survival: every suite encoding in every mode and twice back to back,
+  every proper prefix truncated at an offset inside it, Python's objects,
+  38 hostile, guard and boundary cases with their exact status and
+  offset, the generated hostile inputs, and the status list. Five planted
+  mutants (a depth and an item limit moved by one, a status dropped, a
+  head-table row swapped, a timestamp's nanoseconds off by one) each
+  failed it. It sits in `fuzz/` so `tools/run-lint` covers it.
+- **`gates.yaml` has two jobs**, one with the installed package (symbols,
+  conformance, no network, seed agreement) and one over the R-free C
+  (standalone, lint with gcc and clang, guards, the canary through
+  `tools/run-fuzz --canary-only`). The canary stays here because
+  `fuzz.yml` has no input for a target that must crash.
+- **Measured once on the pull request** (#34), with alloc-failure and
+  mutation run on it for that push only: alloc-failure swept all 568
+  positions above the floor, every failure handled, 16 reaching
+  zumsgpack's or R's block allocation, so `min-target-hits` is 12; it
+  also found that `rawConnection()` fails with "allocation of raw
+  connection failed", which `expect-pattern` now accepts. Mull killed 123
+  of 183 mutants (67%); the 60 survivors, all in `zmp_walk.c`, are for
+  Stage 10 to read. The quick fuzz run reached 99.2% of `zmp_walk.c`'s
+  lines and 95.6% of its branch outcomes; `zmp_status.c` is not called
+  by the harness. `reach-floor` stays 0 for Stage 10 to set.
 
 ---
 

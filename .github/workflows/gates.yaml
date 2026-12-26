@@ -1,77 +1,75 @@
-# Gates over the built package and its C sources, each seen to fail on a
-# planted defect before it was trusted (roadmap, principle 6).
+# zumsgpack's own gates: the checks r-actions has no workflow for (roadmap
+# Stage 9, which merged the old gates.yaml and hardening.yaml into this).
+# Each was seen to fail on a planted defect before it was trusted.
 #
-#   symbols     the shared object exports R_init_zumsgpack only, and
-#               references no console-output or process-exit symbol (design
-#               section 14)
-#   standalone  the check phase builds with no R headers and is clean under
-#               ASan and UBSan over every seed in every mode (roadmap Stage 1)
-#   conformance the fixtures equal their regeneration from pinned sources, and
-#               Python's msgpack agrees with zumsgpack on every object, any
-#               difference attributed by rule (roadmap Stage 6); needs the
-#               network, so it lives here and never in the test suite
+#   package     on the installed package:
+#     symbols       the shared object exports R_init_zumsgpack only and
+#                   references no console-output or process-exit symbol
+#                   (design section 14), on a plain R CMD INSTALL build,
+#                   which compiles with -DNDEBUG as CRAN does
+#     conformance   the fixtures equal their regeneration from pinned
+#                   sources, and Python's msgpack agrees with zumsgpack on
+#                   every object, any difference attributed by rule; needs
+#                   the network, so it lives here and never in the suite
+#     no network    no test opens a connection
+#     seeds         tools/fuzz-seeds.py and tools/fuzz-seeds.R write the
+#                   same seeds
+#   check-phase on the R-free C:
+#     standalone    the check phase builds with no R headers and is clean
+#                   under ASan and UBSan over every seed in every mode
+#     lint          project C warning-free under -Wall -Wextra -Wpedantic
+#                   -Werror, with gcc and clang
+#     guards        every GUARD in the check phase is load-bearing
+#     canary        fuzz/fuzz_canary.c crashes on the seeds under libFuzzer,
+#                   so the harness reaches the check phase; fuzz.yaml runs
+#                   the campaign over fuzz/fuzz_check.c through r-actions
 on:
-  # No `push:`: a pull request already checks its merge with main,
-  # and the schedule checks main (r-actions README, "Pushes to main").
+  # No `push:`: a pull request already checks its merge with main, and the
+  # schedule checks main (r-actions README, "Pushes to main").
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    - cron: "33 7 * * 6"
+  workflow_dispatch:
 
 name: gates
 
-permissions: read-all
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  # Checked on a plain R CMD INSTALL build, which compiles with R's -DNDEBUG
-  # as CRAN does.
-  symbols:
-    runs-on: ubuntu-latest
-    name: symbols
-    steps:
-      - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          use-public-rspm: true
-      # zufast and zubin are LinkingTo-only and not yet on CRAN: Remotes.
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          dependencies: '"hard"'
-      - name: Install and inspect the shared object
-        run: |
-          mkdir -p "$RUNNER_TEMP/lib"
-          R CMD INSTALL --no-test-load -l "$RUNNER_TEMP/lib" .
-          tools/check-symbols "$RUNNER_TEMP/lib/zumsgpack/libs/zumsgpack.so"
+  # ci.md, "Package-own workflows": a documentation-only pull request skips
+  # the jobs below, through r-actions' changes.yml; never paths-ignore.
+  changes:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:gates'))
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
+    with:
+      name: gates
 
-  standalone:
+  package:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
-    name: standalone check phase
+    timeout-minutes: 15
+    name: symbols, conformance, no network, seeds
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          dependencies: '"hard"'
-      - name: Install clang
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q clang
-      - name: Build without R and run the seeds sanitized
-        env:
-          CC: clang
-        run: tools/run-standalone
-
-  conformance:
-    runs-on: ubuntu-latest
-    name: conformance
-    steps:
-      - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          use-public-rspm: true
+      # zubin and zufast, LinkingTo only, from CRAN.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"hard"'
@@ -86,6 +84,57 @@ jobs:
           python -m venv "$RUNNER_TEMP/oracle"
           "$RUNNER_TEMP/oracle/bin/python" -m pip install msgpack==1.1.1
       - name: Install zumsgpack
-        run: R CMD INSTALL .
-      - name: Run
+        run: R CMD INSTALL --preclean .
+      - name: Symbols
+        run: tools/check-symbols "$(Rscript -e 'cat(system.file("libs", "zumsgpack.so", package = "zumsgpack"))')"
+      - name: Conformance
         run: PYTHON="$RUNNER_TEMP/oracle/bin/python" tools/run-conformance
+      - name: No network
+        run: tools/check-no-network
+      - name: The seed generators agree
+        run: tools/check-seeds
+
+  check-phase:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    name: standalone, lint, guards, fuzz canary
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      # For R's and the providers' headers, which the lint and the
+      # standalone build read.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+      - name: Install clang with libFuzzer
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang
+          v=$(clang -dumpversion | cut -d. -f1)
+          sudo apt-get install -y -q "libclang-rt-$v-dev" || true
+      - name: Standalone build, sanitized, over every seed
+        env:
+          CC: clang
+        run: tools/run-standalone
+      - name: Lint with gcc
+        env:
+          CC: gcc
+        run: tools/run-lint
+      - name: Lint with clang
+        env:
+          CC: clang
+        run: tools/run-lint
+      - name: Every guard is load-bearing
+        env:
+          CC: clang
+        run: tools/run-mutation-check
+      - name: The fuzz canary crashes
+        env:
+          FUZZ_CC: clang
+        run: tools/run-fuzz --canary-only

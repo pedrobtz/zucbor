@@ -185,6 +185,25 @@ test_that("msgpack_map keys are sorted by their encoded bytes", {
   expect_msgpack(msgpack_map(), "80")
 })
 
+test_that("msgpack_map keys are encoded unboxed whatever auto_unbox says (#59)", {
+  m <- dec("81 01 a1 61")
+  expect_s3_class(m, "msgpack_map")
+  expect_msgpack(m, "81 01 a1 61")
+  expect_msgpack(m, "81 01 91 a1 61", auto_unbox = FALSE)
+  expect_msgpack(msgpack_map(list(1L, "a"), list(NULL, NULL)), "82 01 c0 a1 61 c0",
+                 auto_unbox = FALSE)
+  # A decoded msgpack_map re-encodes to its input at both settings: keys of
+  # every shape, nil values.
+  hex <- paste("87 01 c0 81 a1 61 01 c0 91 01 c0 91 91 01 c0 92 01 02 c0",
+               "c4 01 00 c0 d4 05 00 c0")
+  m <- dec(hex)
+  expect_s3_class(m, "msgpack_map")
+  for (unbox in c(TRUE, FALSE)) {
+    expect_identical(raw_hex(msgpack_encode(m, auto_unbox = unbox)), raw_hex(hex_raw(hex)),
+                     info = paste("auto_unbox =", unbox))
+  }
+})
+
 test_that("map order is the same whatever order the entries come in", {
   set.seed(1)
   keys <- c(letters, paste0(letters, letters), strrep("q", 40))

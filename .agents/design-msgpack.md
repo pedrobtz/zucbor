@@ -364,7 +364,11 @@ error (2026-12-27, #73).
 | `data.frame` | array of maps, one per row |
 
 `zucbor` §7.1 to §7.3 and §7.7 apply: a length-one atomic vector is a
-scalar unless `I()`-wrapped or `auto_unbox = FALSE`; partial names,
+scalar unless `I()`-wrapped or `auto_unbox = FALSE` (map keys excepted:
+a `msgpack_map`'s keys are always encoded as under `auto_unbox = TRUE`,
+as names are always single `str`s; 2026-12-27, #59: under `FALSE` the
+key `1L` became the array `[1]`, which no other key reads as, and
+collided with `I(1L)`); partial names,
 duplicate names and `NA` or empty names are refused; a class the
 encoder does not know goes through `as_msgpack()` once (§7.5 there);
 complex, functions, environments, external pointers, S4 and `POSIXlt`

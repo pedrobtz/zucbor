@@ -77,7 +77,8 @@
 #'   are encoded one after another, as objects back to back.
 #' @param auto_unbox If `TRUE`, a length-one atomic vector is a single
 #'   value; if `FALSE`, it is an array of one. Names used as map keys are
-#'   always single strings.
+#'   always single strings, and a [msgpack_map()]'s keys are always
+#'   encoded as under `auto_unbox = TRUE`.
 #' @param max_depth Deepest nesting to write, counting arrays, maps and
 #'   exts as [msgpack_decode()] does, so its output always decodes at the
 #'   same `max_depth`.

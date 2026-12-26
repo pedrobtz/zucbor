@@ -25,7 +25,8 @@ are encoded one after another, as objects back to back.}
 
 \item{auto_unbox}{If \code{TRUE}, a length-one atomic vector is a single
 value; if \code{FALSE}, it is an array of one. Names used as map keys are
-always single strings.}
+always single strings, and a \code{\link[=msgpack_map]{msgpack_map()}}'s keys are always
+encoded as under \code{auto_unbox = TRUE}.}
 
 \item{max_depth}{Deepest nesting to write, counting arrays, maps and
 exts as \code{\link[=msgpack_decode]{msgpack_decode()}} does, so its output always decodes at the

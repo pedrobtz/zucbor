@@ -346,6 +346,10 @@ static const uint8_t *encode_key(zmp_encoder *e, SEXP key, int depth, size_t *le
         zmp_fail_encode(e, ZMP_ERR_UNREPRESENTABLE, "not enough memory for the encoding");
     zmp_encoder sub = *e;
     sub.out = zb_r_buf_get(owner);
+    /* A key is encoded unboxed whatever auto_unbox says for values, as a
+     * name is always a single str: under auto_unbox = FALSE the key 1L
+     * would otherwise be the array [1], and collide with I(1L) (#59). */
+    sub.auto_unbox = 1;
     zmp_encode_value(&sub, key, depth);
     size_t n = sub.out->len;
     uint8_t *buf = (uint8_t *) R_alloc(n ? n : 1, 1);

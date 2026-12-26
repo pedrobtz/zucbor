@@ -1,7 +1,5 @@
 # The timestamp extension, design sections 6.1, 7.1 and 8 rule 5.
 
-ts_value <- function(sec, nsec) utc(sec + nsec / 1e9)
-
 test_that("every suite timestamp decodes to its instant, in UTC", {
   s <- suite()
   s <- s[s$type == "timestamp", ]

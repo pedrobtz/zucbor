@@ -1,20 +1,5 @@
 # msgpack_read_seq(each =): design section 10 and roadmap Stage 5.
 
-stream_of <- function(bytes, chunk, each = function(v) NULL, ...) {
-  con <- rawConnection(bytes)
-  on.exit(close(con))
-  args <- list(...)
-  zmp_read_stream(con, each, max_size = args$max_size %||% (64 * 1024^2),
-                  args[setdiff(names(args), "max_size")], call = NULL, chunk = chunk)
-}
-`%||%` <- function(a, b) if (is.null(a)) b else a
-
-collect <- function(bytes, chunk, ...) {
-  out <- list()
-  n <- stream_of(bytes, chunk, function(v) out[[length(out) + 1L]] <<- list(v), ...)
-  list(n = n, values = lapply(out, `[[`, 1L))
-}
-
 test_that("every suite encoding, fed in blocks of 1, 2, 3 and 7 bytes, is itself", {
   s <- suite()
   bytes <- unlist(lapply(s$hex, hex_raw))

@@ -128,7 +128,7 @@ mutation driver without Mull.
 ## Continuous integration
 
 Callers of r-actions, scheduled in zumsgpack's slot, Saturday 07:00 to
-08:00 UTC (`38 7 * * 6` is kept for the assurance caller):
+08:00 UTC:
 
 - `R-CMD-check.yaml` (`3 7 * * 6`): `r-cmd-check.yml`, with the Windows
   R-devel row.
@@ -145,6 +145,10 @@ Callers of r-actions, scheduled in zumsgpack's slot, Saturday 07:00 to
   `fuzz/mutation_check.c`; reported, never gated.
 - `gctorture.yaml` (daily, `43 7 * * *`): the wide step on pull requests,
   step 100 on the schedule.
+- `assurance.yaml` (`38 7 * * 6`, and every pull request): `assurance.yml`
+  holds `.agents/assurance.md` to the shared standard, with
+  `ungated-jobs: fail`. Each `gap #<issue>` row there is an open issue
+  labelled `assurance`.
 - `pkgdown.yaml`: the site, deployed from main.
 
 `gates.yaml` is the package's own, gated through r-actions' `changes.yml`,

@@ -38,7 +38,7 @@ with one sub-issue per stage.
 | 8 | [Documentation and release preparation](#stage-8--documentation-and-release-preparation--s) | — | [#27](https://github.com/pedrobtz/zumsgpack/issues/27) | [#9](https://github.com/pedrobtz/zumsgpack/pull/9) | 2026-10-09 |
 | 9 | [CI on r-actions](#stage-9--ci-on-r-actions--m) | quick | [#28](https://github.com/pedrobtz/zumsgpack/issues/28) | [#34](https://github.com/pedrobtz/zumsgpack/pull/34) | 2026-12-26 |
 | 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | [#48](https://github.com/pedrobtz/zumsgpack/pull/48) | 2026-12-26 |
-| 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | | |
+| 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | | 2026-12-26 |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | | |
 | 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | | |
 <!-- markdownlint-enable MD013 -->
@@ -1239,6 +1239,20 @@ on the code as Stages 9 and 10 left it.
 - A full-profile run green on the pull request, a dispatched one green on
   the merge commit, and a dispatched step-100 gctorture run green on the
   pull request's last commit.
+
+
+**What actually happened**
+
+- The full set, dispatched on `main` at 893b66d (Stage 10's merge) on
+  2026-12-26, found nothing: R-CMD-check full profile, every leg and
+  Windows R-devel ([51993955364](https://github.com/pedrobtz/zumsgpack/actions/runs/51993955364)); native-checks with
+  ASan, valgrind and cran-special ([51993959662](https://github.com/pedrobtz/zumsgpack/actions/runs/51993959662));
+  gctorture at step 100 ([51993963811](https://github.com/pedrobtz/zumsgpack/actions/runs/51993963811)); the
+  30-minute fuzz campaign ([51993967984](https://github.com/pedrobtz/zumsgpack/actions/runs/51993967984));
+  alloc-failure ([51993971705](https://github.com/pedrobtz/zumsgpack/actions/runs/51993971705)); and gates
+  ([51993976505](https://github.com/pedrobtz/zumsgpack/actions/runs/51993976505)). No `gctorture` or `fuzz` issue
+  was open, and #30 had no comments. The stage's pull request therefore
+  carries only this update; its code is 893b66d's.
 
 **Design.** —
 

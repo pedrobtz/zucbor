@@ -123,3 +123,12 @@ collect <- function(bytes, chunk, ...) {
 # test-timestamp.R
 
 ts_value <- function(sec, nsec) utc(sec + nsec / 1e9)
+
+# test-classes.R, test-timestamp.R
+
+# A timestamp payload whose nanoseconds field is ns: the top 30 bits of the
+# 8-byte layout, the first 4 bytes of the 12-byte one (design section 6.1).
+ts_payload <- function(n, ns) {
+  be32 <- function(v) as.raw(c(v %/% 2^24, (v %/% 2^16) %% 256, (v %/% 2^8) %% 256, v %% 256))
+  if (n == 8L) c(be32(ns * 4), raw(4)) else c(be32(ns), raw(8))
+}

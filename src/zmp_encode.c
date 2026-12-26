@@ -563,6 +563,9 @@ void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
             double t = Rf_asReal(type);
             if (!(t >= -128 && t <= 127 && t == trunc(t)))
                 zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "an ext type is not from -128 to 127");
+            if (t == -1 && !zmp_timestamp_ok(RAW(data), (size_t) XLENGTH(data)))
+                zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
+                                "an ext of type -1 is not a valid timestamp payload");
             zmp_put_ext(e, (int) t, RAW(data), (size_t) XLENGTH(data), depth);
             return;
         }

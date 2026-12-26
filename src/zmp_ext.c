@@ -154,6 +154,21 @@ void zmp_put_time(zmp_encoder *e, SEXP x, double v, int depth)
     }
 }
 
+/* A timestamp payload the check phase accepts (zmp_walk.c,
+ * check_timestamp()): 4, 8 or 12 bytes, nanoseconds below 10^9 in the two
+ * layouts that carry them. A hand-built msgpack_ext of type -1 is held to
+ * it, so the encoder never writes a timestamp its own decoder refuses
+ * (#57); R's msgpack_ext() checks the same in zmp_timestamp_ok(). */
+int zmp_timestamp_ok(const uint8_t *p, size_t n)
+{
+    if (n == 4)
+        return 1;
+    if (n != 8 && n != 12)
+        return 0;
+    uint32_t nanos = n == 8 ? (uint32_t) (zuf_load_be64(p) >> 34) : zuf_load_be32(p);
+    return nanos <= 999999999u;
+}
+
 /* ---- as_msgpack() ------------------------------------------------------------------ */
 
 /* Classes msgpack_encode() writes itself, or refuses itself. "AsIs" only

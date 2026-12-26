@@ -378,6 +378,13 @@ a `POSIXct`, a documented loss. A fractional `Date` is the day `format()`
 prints, `floor()` of its value, at midnight UTC (2026-12-27, #56:
 `as.Date(0.5)` had been written at noon, a time no `Date` shows).
 
+A `msgpack_ext` of type −1 must hold a timestamp payload §6.1 accepts (4,
+8 or 12 bytes, nanoseconds below 10^9): `msgpack_ext()` refuses any other,
+and the encoder checks a hand-built one again, both as
+`zumsgpack_invalid_argument`. A valid layout that is not the smallest is
+written as given (2026-12-27, #57: the encoder must never write what its
+own decoder refuses).
+
 ### 7.2 Known lossy conversions
 
 `zucbor` §7.4's table minus the rows for `undefined`, bignums and typed

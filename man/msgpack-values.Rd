@@ -39,7 +39,9 @@ values back.
 equal length, in order.
 \item \code{msgpack_ext()} is an extension object: \code{type}, a whole number from
 -128 to 127, and \code{data}, its payload as a raw vector. Type -1 is the
-timestamp; the other negative types are reserved by the specification.
+timestamp, so its \code{data} must be one: 4, 8 or 12 bytes, with
+nanoseconds below 10^9 in the two layouts that carry them. The other
+negative types are reserved by the specification.
 \item \code{msgpack_bigint()} is an integer outside what a double holds exactly,
 stored as canonical decimal text. It accepts decimal strings, or whole
 numbers within 2^53. MessagePack holds integers from -2^63 to 2^64 - 1,

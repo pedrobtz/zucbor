@@ -17,6 +17,25 @@ test_that("msgpack_ext() checks its type and data", {
   expect_output(print(e), "<msgpack_ext type -1, 4 bytes>")
 })
 
+test_that("msgpack_ext(-1, ) takes only a valid timestamp payload (#57)", {
+  for (n in 0:13) {
+    if (n %in% c(4L, 8L, 12L)) {
+      expect_identical(unclass(msgpack_ext(-1, raw(n)))$data, raw(n), info = paste(n))
+    } else {
+      e <- expect_error(msgpack_ext(-1, raw(n)), class = "zumsgpack_invalid_argument", info = paste(n))
+      expect_identical(e$arg, "data")
+    }
+  }
+  for (n in c(8L, 12L)) {
+    expect_s3_class(msgpack_ext(-1, ts_payload(n, 999999999)), "msgpack_ext")
+    expect_error(msgpack_ext(-1, ts_payload(n, 1e9)), class = "zumsgpack_invalid_argument")
+    expect_error(msgpack_ext(-1, ts_payload(n, 2^30 - 1)), class = "zumsgpack_invalid_argument")
+  }
+  # Other types take any payload.
+  expect_s3_class(msgpack_ext(-2, raw(3)), "msgpack_ext")
+  expect_s3_class(msgpack_ext(1, ts_payload(8L, 1e9)), "msgpack_ext")
+})
+
 test_that("msgpack_bigint() keeps canonical decimal text", {
   b <- msgpack_bigint(c("18446744073709551615", "-0", NA))
   expect_identical(as.character(b), c("18446744073709551615", "0", NA))

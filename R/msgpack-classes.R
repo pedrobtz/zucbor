@@ -12,7 +12,9 @@
 #'   equal length, in order.
 #' * `msgpack_ext()` is an extension object: `type`, a whole number from
 #'   -128 to 127, and `data`, its payload as a raw vector. Type -1 is the
-#'   timestamp; the other negative types are reserved by the specification.
+#'   timestamp, so its `data` must be one: 4, 8 or 12 bytes, with
+#'   nanoseconds below 10^9 in the two layouts that carry them. The other
+#'   negative types are reserved by the specification.
 #' * `msgpack_bigint()` is an integer outside what a double holds exactly,
 #'   stored as canonical decimal text. It accepts decimal strings, or whole
 #'   numbers within 2^53. MessagePack holds integers from -2^63 to 2^64 - 1,
@@ -55,7 +57,25 @@ msgpack_ext <- function(type, data = raw()) {
   if (!is.raw(data)) {
     zmp_invalid_argument("data", "`data` must be a raw vector.", call)
   }
+  if (type == -1 && !zmp_timestamp_ok(data)) {
+    zmp_invalid_argument("data", paste(
+      "`data` of type -1 must be a timestamp: 4, 8 or 12 bytes,",
+      "with nanoseconds below 10^9."), call)
+  }
   structure(list(type = as.integer(type), data = data), class = "msgpack_ext")
+}
+
+# A timestamp payload as the check phase accepts one (src/zmp_walk.c,
+# check_timestamp(); the encoder's twin is zmp_timestamp_ok() in
+# src/zmp_ext.c): 4, 8 or 12 bytes, and in the 8- and 12-byte layouts a
+# nanoseconds field (the top 30 bits, or the first 32) below 10^9.
+zmp_timestamp_ok <- function(data) {
+  n <- length(data)
+  if (n == 4L) return(TRUE)
+  if (n != 8L && n != 12L) return(FALSE)
+  first <- sum(as.numeric(data[1:4]) * 256^(3:0))
+  nanos <- if (n == 8L) first %/% 4 else first
+  nanos < 1e9
 }
 
 #' @rdname msgpack-values

@@ -38,7 +38,7 @@ with one sub-issue per stage.
 | 8 | [Documentation and release preparation](#stage-8--documentation-and-release-preparation--s) | — | [#27](https://github.com/pedrobtz/zumsgpack/issues/27) | [#9](https://github.com/pedrobtz/zumsgpack/pull/9) | 2026-10-09 |
 | 9 | [CI on r-actions](#stage-9--ci-on-r-actions--m) | quick | [#28](https://github.com/pedrobtz/zumsgpack/issues/28) | [#34](https://github.com/pedrobtz/zumsgpack/pull/34) | 2026-12-26 |
 | 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | [#48](https://github.com/pedrobtz/zumsgpack/pull/48) | 2026-12-26 |
-| 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | | 2026-12-26 |
+| 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | [#49](https://github.com/pedrobtz/zumsgpack/pull/49) | 2026-12-26 |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | | |
 | 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | | |
 <!-- markdownlint-enable MD013 -->

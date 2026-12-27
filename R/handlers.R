@@ -9,7 +9,8 @@ zmp_arg_handlers <- function(h, call = NULL) {
       "`ext_handlers` must be NULL or a list of functions named by extension type: ",
       why, "."), call)
   }
-  if (!is.list(h) || is.object(h)) bad("it is not a plain list")
+  # typeof(), not is.list(), which is TRUE for a pairlist (#69).
+  if (typeof(h) != "list" || is.object(h)) bad("it is not a plain list")
   if (length(h) == 0L) return(NULL)
   nm <- names(h)
   if (is.null(nm) || anyNA(nm) || !all(grepl("^(0|-?[1-9][0-9]{0,2})$", nm))) {

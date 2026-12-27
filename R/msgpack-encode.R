@@ -131,7 +131,8 @@ msgpack_encode <- function(x, auto_unbox = TRUE, max_depth = 256L,
 msgpack_encode_seq <- function(x, auto_unbox = TRUE, max_depth = 256L,
                                floats = c("double", "shortest")) {
   call <- sys.call()
-  if (!is.list(x) || is.object(x)) {
+  # typeof(), not is.list(), which is TRUE for a pairlist (#69).
+  if (typeof(x) != "list" || is.object(x)) {
     zmp_invalid_argument("x", "`x` must be a plain list: each element is one object of the sequence.", call)
   }
   zmp_encode(x, sequence = TRUE, auto_unbox, max_depth, floats, call)

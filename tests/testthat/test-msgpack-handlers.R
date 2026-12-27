@@ -133,3 +133,16 @@ test_that("an interrupt while handlers run unwinds, and the input then decodes",
   expect_length(v, n)
   expect_identical(v[[n]], 2L)
 })
+
+test_that("a pairlist as ext_handlers is refused in R on every decode route (#69)", {
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(hex_raw("d4 05 00"), path)
+  routes <- entry_routes("ext_handlers", path, bytes = hex_raw("d4 05 00"))
+  for (route in names(routes)) {
+    e <- expect_error(routes[[route]](pairlist("5" = function(d) 1L)),
+                      class = "zumsgpack_invalid_argument", info = route)
+    expect_identical(e$arg, "ext_handlers", info = route)
+    # The same handler as a list runs.
+    expect_no_error(routes[[route]](list("5" = function(d) 1L)))
+  }
+})

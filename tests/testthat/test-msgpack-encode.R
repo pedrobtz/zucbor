@@ -362,3 +362,11 @@ test_that("the cross-platform fixture is byte-identical", {
   expect_identical(got, paste(want, collapse = " "))
   expect_identical(msgpack_encode(mixed_value()), msgpack_encode(mixed_value()))
 })
+
+test_that("a pairlist as msgpack_encode_seq()'s x is refused in R (#69)", {
+  for (x in list(pairlist(1, 2), pairlist(a = 1))) {
+    e <- expect_error(msgpack_encode_seq(x), class = "zumsgpack_invalid_argument")
+    expect_identical(e$arg, "x")
+  }
+  expect_identical(msgpack_encode_seq(list(1, 2)), hex_raw("01 02"))
+})

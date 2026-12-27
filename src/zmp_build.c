@@ -138,8 +138,12 @@ static SEXP integer_value(zmp_builder *b, uint64_t raw, int negative, int *kind,
         zmp_fail_build(b, ZMP_ERR_BIG_INTEGER,
                        "an integer beyond 2^53 with big_integers = \"error\"", at);
     if (b->big_integers == ZMP_BIG_DOUBLE) {
+        /* The nearest double, rounded once. A negative raw is at most
+         * 2^63 - 1, so -1 - raw is an int64_t; -1.0 - (double) raw would
+         * round twice, once in the conversion and once in the subtraction
+         * (#65). */
         *kind = ZMP_KIND_INTDBL;
-        return Rf_ScalarReal(negative ? -1.0 - (double) raw : (double) raw);
+        return Rf_ScalarReal(negative ? (double) (-1 - (int64_t) raw) : (double) raw);
     }
     char dec[24];
     decimal(raw, negative, dec);

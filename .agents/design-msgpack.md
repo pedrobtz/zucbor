@@ -332,6 +332,15 @@ the start of the stream (2026-12-27, #46, #51: zumsgpack had drifted
 from it, so what `each` saw depended on how the stream was cut into
 reads).
 
+`R/zu_source.R`, the input resolver shared with `zucbor` and the other
+readers, differs in zumsgpack's copy in two places. A path is opened
+with `file(raw = TRUE)`, so its bytes are read as they are: a MessagePack
+sequence can start with a gzip, bzip2, xz, lzma or zstd magic number,
+which `file()` would otherwise decompress, and a caller who wants that
+passes `gzfile()` (2026-12-27, #62). A missing file is
+`zumsgpack_io_error`, as a URL that cannot be opened is, not an argument
+error (2026-12-27, #73).
+
 ## 7. R to MessagePack
 
 ### 7.1 The mapping

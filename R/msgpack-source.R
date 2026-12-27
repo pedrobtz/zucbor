@@ -4,6 +4,11 @@
 # verbatim into sibling packages (zuhtml, zujson, zuyaml), together with
 # src/zu_source.h; keep this line current so drift between copies is
 # visible. It knows nothing about the format being read.
+#
+# zumsgpack's copy differs in two places (2026-12-27, design section 6.5):
+# a path is opened with file(raw = TRUE), since a binary format's bytes can
+# start with a compression magic number (#62), and a missing file is an
+# I/O failure through `fail`, as a URL that cannot be opened is (#73).
 
 # The kinds of input a reader accepts, resolved to a connection:
 #
@@ -37,8 +42,11 @@ zu_open_input <- function(x, what = "path", prefix = "zuxml",
     } else {
       # file.exists() is TRUE for a directory.
       if (dir.exists(x)) abort(what, sprintf("not a file: %s", x))
-      if (!file.exists(x)) abort(what, sprintf("no such file: %s", x))
-      x <- file(x)
+      if (!file.exists(x)) fail(sprintf("no such file: %s", x))
+      # A path means its bytes: without raw = TRUE, file() decompresses
+      # input that starts with a gzip, bzip2, xz, lzma or zstd magic number,
+      # which MessagePack can (#62). Pass gzfile() to decompress.
+      x <- file(x, raw = TRUE)
     }
   }
   if (!isOpen(x)) {

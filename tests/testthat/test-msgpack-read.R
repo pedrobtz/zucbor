@@ -38,8 +38,6 @@ test_that("a file one byte over the limit is refused, one at it is read", {
 })
 
 test_that("bad paths are argument errors", {
-  expect_error(msgpack_read(file.path(tempdir(), "no-such-file.msgpack")),
-               class = "zumsgpack_invalid_argument")
   expect_error(msgpack_read(tempdir()), class = "zumsgpack_invalid_argument")
   expect_error(msgpack_read(NA_character_), class = "zumsgpack_invalid_argument")
   expect_error(msgpack_read(c("a", "b")), class = "zumsgpack_invalid_argument")
@@ -53,19 +51,65 @@ test_that("an open text-mode connection is refused", {
   expect_error(msgpack_read(con), class = "zumsgpack_invalid_argument")
 })
 
-test_that("a URL that cannot be opened is an io error, without a warning", {
+test_that("a missing file is an io error, by path as by URL, without a warning (#73)", {
   # A file:// URL is opened as a URL connection and fails, as an HTTP 404
   # does, without needing the network.
-  missing <- paste0("file://", file.path(tempdir(), "no-such-file.msgpack"))
+  path <- file.path(tempdir(), "no-such-file.msgpack")
   before <- nrow(showConnections(all = TRUE))
   readers <- list(
-    msgpack_read,
-    msgpack_read_seq,
-    function(file) msgpack_read_seq(file, each = function(x) NULL)
+    read = msgpack_read,
+    read_seq = msgpack_read_seq,
+    each = function(file) msgpack_read_seq(file, each = function(x) NULL)
   )
-  for (read in readers) {
-    expect_no_warning(err <- tryCatch(read(missing), error = identity))
-    expect_s3_class(err, "zumsgpack_io_error")
+  for (r in names(readers)) {
+    for (missing in c(path, paste0("file://", path))) {
+      expect_no_warning(err <- tryCatch(readers[[r]](missing), error = identity))
+      expect_s3_class(err, "zumsgpack_io_error")
+      expect_match(conditionMessage(err), "could not open input", info = paste(r, missing))
+    }
   }
   expect_identical(nrow(showConnections(all = TRUE)), before)
+})
+
+test_that("a path's bytes are read as they are, whatever they start with (#62)", {
+  # Each input starts with a magic number that file() decompresses unless
+  # raw = TRUE: gzip, bzip2, xz, lzma and zstd. The first four are valid
+  # sequences; the zstd one is a str that is not UTF-8, refused at byte 1.
+  inputs <- list(
+    gzip = c(hex_raw("1f 8b"), as.raw(rbind(0:10, 1))),       # 31, {0: 1, ..., 10: 1}
+    bzip2 = hex_raw("42 5a 68 39 31 41 59 26 53 59 01 02 03"),
+    xz = hex_raw("fd 37 7a 58 5a 00 07"),
+    lzma = hex_raw("5d 00 00 80 00 01 02"),
+    zstd = c(hex_raw("28 b5 2f fd"), as.raw(1:19))
+  )
+  outcome <- function(f) tryCatch(f(), error = function(e) list(class(e)[[1L]], e$offset))
+  # An open connection is the caller's to close, after an error too.
+  cons <- list()
+  withr::defer(for (con in cons) close(con))
+  for (k in names(inputs)) {
+    bytes <- inputs[[k]]
+    path <- withr::local_tempfile(fileext = ".msgpack")
+    writeBin(bytes, path)
+    want_seq <- outcome(function() msgpack_decode_seq(bytes))
+    want_one <- outcome(function() msgpack_decode(bytes))
+    if (k != "zstd") expect_gt(length(want_seq), 1L)
+    for (s in c("path", "url", "connection")) {
+      source <- function() {
+        if (s == "path") return(path)
+        if (s == "url") return(paste0("file://", path))
+        con <- file(path, "rb", raw = TRUE)
+        cons[[length(cons) + 1L]] <<- con
+        con
+      }
+      info <- paste(k, "by", s)
+      expect_identical(outcome(function() msgpack_read_seq(source())), want_seq, info = info)
+      expect_identical(outcome(function() msgpack_read(source())), want_one, info = info)
+      got <- list()
+      each <- function(v) got[[length(got) + 1L]] <<- v
+      expect_identical(outcome(function() {
+        msgpack_read_seq(source(), each = each)
+        got
+      }), want_seq, info = info)
+    }
+  }
 })

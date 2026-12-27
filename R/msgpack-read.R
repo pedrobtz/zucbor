@@ -6,11 +6,13 @@
 #' memory.
 #'
 #' A string with an `http`, `https`, `ftp`, `ftps` or `file` scheme is read
-#' with [url()], any other string as a file path. A connection that is not
-#' open is opened in `"rb"` mode and closed afterwards; an open one must be
-#' binary, is read from its current position, and is left open. A URL or
-#' file that cannot be opened fails with `zumsgpack_io_error`, whose message
-#' gives the cause.
+#' with [url()], any other string as a file path. A file's bytes are read as
+#' they are, never decompressed, whatever they start with; pass [gzfile()]
+#' for a compressed file. A connection that is not open is opened in `"rb"`
+#' mode and closed afterwards; an open one must be binary, is read from its
+#' current position, and is left open. A URL or file that does not exist or
+#' cannot be opened fails with `zumsgpack_io_error`, whose message gives the
+#' cause.
 #'
 #' @param file A file path, a URL, or a connection.
 #' @param ... Arguments passed on to [msgpack_decode()].

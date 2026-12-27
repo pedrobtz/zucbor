@@ -166,7 +166,7 @@ test_that("msgpack_read_seq() reads paths and connections both ways", {
   expect_identical(msgpack_read_seq(con, map_keys = "map", each = identity), 3)
   expect_error(isOpen(con))
   expect_identical(msgpack_read_seq(withr::local_tempfile(), each = identity) |>
-                     tryCatch(error = function(e) class(e)[1]), "zumsgpack_invalid_argument")
+                     tryCatch(error = function(e) class(e)[1]), "zumsgpack_io_error")
 })
 
 test_that("decoding options pass through to each object", {

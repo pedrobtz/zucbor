@@ -136,6 +136,35 @@ test_that("msgpack_ext is fixext or the smallest ext", {
   expect_identical(msgpack_encode(msgpack_ext(1, raw(65536)))[1:6], hex_raw("c9 00 01 00 00 01"))
 })
 
+test_that("every head width is written at its limit and one past it (#88)", {
+  # The heads as Python's msgpack 1.1.1 reads them back: each encoding below
+  # decoded there to a value of the same length.
+  keys <- function(n) sprintf("k%05d", seq_len(n))
+  map <- function(n) stats::setNames(as.list(rep(1L, n)), keys(n))
+  cases <- list(
+    list(strrep("x", 31), "bf"), list(strrep("x", 32), "d9 20"),
+    list(strrep("x", 255), "d9 ff"), list(strrep("x", 256), "da 01 00"),
+    list(strrep("x", 65535), "da ff ff"), list(strrep("x", 65536), "db 00 01 00 00"),
+    list(raw(255), "c4 ff"), list(raw(256), "c5 01 00"),
+    list(raw(65535), "c5 ff ff"), list(raw(65536), "c6 00 01 00 00"),
+    list(rep(0L, 15), "9f"), list(rep(0L, 16), "dc 00 10"),
+    list(rep(0L, 65535), "dc ff ff"), list(rep(0L, 65536), "dd 00 01 00 00"),
+    list(map(15), "8f"), list(map(16), "de 00 10"),
+    list(map(65535), "de ff ff"), list(map(65536), "df 00 01 00 00"),
+    list(msgpack_ext(1, raw(16)), "d8 01"), list(msgpack_ext(1, raw(17)), "c7 11 01"),
+    list(msgpack_ext(1, raw(255)), "c7 ff 01"), list(msgpack_ext(1, raw(256)), "c8 01 00 01"),
+    list(msgpack_ext(1, raw(65535)), "c8 ff ff 01"),
+    list(msgpack_ext(1, raw(65536)), "c9 00 01 00 00 01"))
+  for (c in cases) {
+    b <- msgpack_encode(c[[1]])
+    head <- hex_raw(c[[2]])
+    expect_identical(raw_hex(b[seq_along(head)]), raw_hex(head), info = c[[2]])
+    # The whole encoding: the head, then exactly the payload or elements.
+    expect_true(msgpack_validate(b, max_items = Inf), info = c[[2]])
+    expect_identical(un_i(msgpack_decode(b, max_items = Inf)), c[[1]], info = c[[2]])
+  }
+})
+
 test_that("unnamed lists and vectors are arrays, with the smallest head", {
   expect_msgpack(list(), "90")
   expect_msgpack(logical(), "90")

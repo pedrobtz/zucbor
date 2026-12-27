@@ -3,7 +3,7 @@ test_that("the compiled library is loaded, and the R code calls into it (#86)", 
   routines <- names(getDLLRegisteredRoutines("zumsgpack")$.Call)
   expect_setequal(routines, c("zmp_build_info", "zmp_status_names", "zmp_head_table",
                               "zmp_check_raw", "zmp_decode_raw", "zmp_encode_raw",
-                              "zmp_annotate_raw"))
+                              "zmp_annotate_raw", "zmp_key_compare_count"))
   for (r in routines) {
     sym <- get(r, envir = asNamespace("zumsgpack"))
     expect_s3_class(sym, "NativeSymbolInfo")

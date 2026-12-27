@@ -384,14 +384,3 @@ reversed_int_map <- function(n) {
   list(keys = keys, head = head, bytes = c(head, unlist(rev(keys))))
 }
 
-# f()'s elapsed time per call, over as many calls as fill 0.1 s.
-seconds_per_call <- function(f) {
-  calls <- 0L
-  started <- proc.time()[["elapsed"]]
-  repeat {
-    f()
-    calls <- calls + 1L
-    took <- proc.time()[["elapsed"]] - started
-    if (took >= 0.1) return(took / calls)
-  }
-}

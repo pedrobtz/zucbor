@@ -18,7 +18,9 @@
 #' default, a read that finds no bytes yet is not the end of the input: it
 #' waits for more, and the input ends when the peer closes the connection.
 #' A peer silent for longer than `getOption("timeout")` seconds fails with
-#' `zumsgpack_io_error`.
+#' `zumsgpack_io_error`. On a blocking connection, R reports a read that
+#' its own `timeout` ends as the end of the input, and the readers cannot
+#' tell the two apart (#99).
 #'
 #' @param file A file path, a URL, or a connection.
 #' @param ... Arguments passed on to [msgpack_decode()]. They are checked

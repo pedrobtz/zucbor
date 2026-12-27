@@ -22,6 +22,15 @@ test_that("each column simplifies by the lattice, mixed kinds giving a list colu
                    list(msgpack_bigint("18446744073709551615"), 1L))
 })
 
+test_that("a key a row lacks is nil: NA in an atomic column, NULL in a list column (#74)", {
+  x <- records(list(a = 1L, b = list(1L, 2L)), list(a = 2L))
+  df <- msgpack_decode(x, data_frame = TRUE)
+  expect_identical(df$b, list(1:2, NULL))
+  # The same row written with b as nil decodes the same.
+  expect_identical(msgpack_decode(records(list(a = 1L, b = list(1L, 2L)), list(a = 2L, b = NULL)),
+                                  data_frame = TRUE), df)
+})
+
 test_that("arrays of any other shape decode as without the option (#86)", {
   for (x in list(records(list(a = 1L), 2L), records(list(a = 1L), list(1L)),
                  msgpack_encode(list()), msgpack_encode(1:3),

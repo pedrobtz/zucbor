@@ -32,7 +32,8 @@
 #' [socketConnection()] opens by default, a read returns the bytes that
 #' have arrived, and one that finds none waits for more, as for
 #' [msgpack_read()]; each object then reaches `each` soon after its last
-#' byte arrives.
+#' byte arrives. A blocking connection's own `timeout`, expiring between
+#' two objects, ends the read as if the peer had closed it (#99).
 #'
 #' @param file A file path, a URL, or a connection.
 #' @param ... Arguments passed on to [msgpack_decode_seq()]: `simplify`,
@@ -117,11 +118,9 @@ zmp_read_stream <- function(con, each, opts, call, chunk = 65536L) {
     if (!eof) {
       tail <- c(tail, b)
     }
+    # tail is empty only when this read found nothing: the end.
     if (length(tail) == 0L) {
-      if (eof) {
-        break
-      }
-      next
+      break
     }
     res <- .Call(
       zmp_decode_raw,

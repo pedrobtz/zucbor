@@ -103,4 +103,7 @@ int zmp_check(const uint8_t *buf, size_t len, const zmp_check_opts *opt,
 size_t zmp_status_count(void);
 const char *zmp_status_at(size_t i);
 
+/* zmp_walk.c: map key comparisons so far, for the test of the sort's cost. */
+size_t zmp_key_compares(void);
+
 #endif

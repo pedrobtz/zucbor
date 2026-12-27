@@ -561,12 +561,15 @@ static SEXP build_array(zmp_builder *b, const zmp_head *h, size_t at, int *kind)
 
 /* The offset just past the object at pos. The input has been checked, so
  * every head is complete; containers are skipped by counting the objects
- * still owed, with no recursion. */
-static size_t skip_object(const zmp_builder *b, size_t pos)
+ * still owed, with no recursion. Each object skipped is an item for the
+ * interrupt check: a frame nested in a frame is skipped once per level
+ * (#68). */
+static size_t skip_object(zmp_builder *b, size_t pos)
 {
     uint64_t owed = 1;
     while (owed) {
         zmp_head h;
+        tick(b);
         zmp_read_head(b->buf + pos, b->len - pos, &h);
         pos += h.hlen;
         owed--;
@@ -668,10 +671,12 @@ static SEXP build_data_frame(zmp_builder *b, R_xlen_t n, size_t at, int *kind)
     R_xlen_t *seen_in_row = NULL;   /* the last row each column was set in */
     size_t seen_cap = 0;
 
-    /* The shape, without building anything but the names. */
+    /* The shape, without building anything but the names. Every row, and
+     * every object skipped, is an item for the interrupt check (#68). */
     size_t p = b->pos;
     for (R_xlen_t i = 0; i < n; i++) {
         zmp_head h;
+        tick(b);
         zmp_read_head(b->buf + p, b->len - p, &h);
         if (h.kind != ZMP_K_MAP) {
             UNPROTECT(1);

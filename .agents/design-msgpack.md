@@ -555,6 +555,16 @@ Two MessagePack specifics:
 
 Interrupts every 65,536 items in both phases, as in `zucbor`.
 
+The `data_frame = TRUE` shape scan counts as the build for that: every
+row it reads and every object it skips is an item for the interrupt
+check (2026-12-27, #68). The scan skips each row's values to reach the
+next key, so a frame nested in a frame's cell is read once by each
+enclosing frame's scan: time grows with the number of nested frame
+levels, at most `max_depth / 2`, times the input. Making it linear would
+need the end and subtree size of every container recorded during the
+skip, more memory per container than the plan itself holds; it is left,
+and the scan is interruptible.
+
 ## 13. Memory model
 
 `zucbor` §12 with the encoder's buffer replaced by `zubin`'s: the

@@ -120,5 +120,45 @@ msgpack_decode(wide, data_frame = TRUE)
 df <- data.frame(a = 1:3, b = c("x", NA, "z"), t = structure(c(0, 1.5, NA), class = c("POSIXct", "POSIXt")))
 df$l <- list(1:2, NULL, list(a = 1))
 for (i in 1:100) msgpack_decode(msgpack_encode(df), data_frame = TRUE)
+
+# Stage 13 (encoder review): strings translated to UTF-8 in every session
+# the machine has, holes and bytes refused; data frame columns converted or
+# refused; malformed classed lists, ext -1 payloads and S4 objects refused;
+# and a sequence long enough to reach the interrupt check.
+fails <- function(expr) tryCatch({ expr; FALSE }, zumsgpack_error = function(e) TRUE)
+latin <- c("caf\xe9", strrep("\x80\xe9\xff", 4000), "\x81", "a\x9db")
+Encoding(latin) <- "latin1"
+native <- c("plain", "caf\xc3\xa9", "caf\xe9", strrep("\xe9", 9000), "\xff")
+ctype <- Sys.getlocale("LC_CTYPE")
+for (l in c(ctype, "C", "en_US.ISO8859-1", "en_US.ISO-8859-1", "en_US.UTF-8")) {
+  if (!nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))) next
+  for (s in c(as.list(latin), as.list(native))) fails(msgpack_encode(s))
+  fails(msgpack_encode(stats::setNames(list(1), native[[3]])))
+}
+invisible(Sys.setlocale("LC_CTYPE", ctype))
+registerS3method("as_msgpack", "zmp_ex_col", function(x, ...) as.character(unclass(x)))
+cols <- data.frame(a = 1:3)
+cols$p <- structure(4:6, class = "zmp_ex_col")
+cols$f <- factor(c("x", NA, "y"), exclude = NULL)
+for (i in 1:100) msgpack_decode(msgpack_encode(cols), data_frame = TRUE)
+inner <- data.frame(a = 1:3)
+inner$d <- data.frame(b = 1:3)
+lt <- data.frame(a = 1:2)
+lt$p <- as.POSIXlt(c(0, 1), origin = "1970-01-01", tz = "UTC")
+refused <- c(fails(msgpack_encode(inner)), fails(msgpack_encode(lt)),
+             fails(msgpack_encode(`Encoding<-`("caf\xe9", "bytes"))))
+for (x in list(structure(list(-1L, as.raw(1:3)), names = c("type", "data"), class = "msgpack_ext"),
+               structure(list(1L, raw(2)), names = c("data", "type"), class = "msgpack_ext"),
+               structure(list(keys = list("a")), class = "msgpack_map"),
+               structure(1:2, class = "msgpack_map"),
+               structure(5L, levels = "a", class = "factor"))) {
+  refused <- c(refused, fails(msgpack_encode(x)))
+}
+methods::setClass("zmp_ex_s4", contains = "numeric", where = environment())
+refused <- c(refused, fails(msgpack_encode(methods::new("zmp_ex_s4", 1))))
+stopifnot(all(refused))
+invisible(msgpack_encode(data.frame(a = integer(0)), max_depth = 1L))
+invisible(msgpack_encode(seq_len(200000)))
+invisible(msgpack_encode(lapply(seq_len(70000), function(i) i %% 7L)))
 cat(sprintf("==> %d checks, %d decodes and %d encodes over %d seeds; handlers, timestamps, streams, frames, annotations\n",
             n, decoded, encoded, length(seeds)))

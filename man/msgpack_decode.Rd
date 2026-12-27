@@ -163,6 +163,13 @@ columns as rows, quadratic in the input, so the number of cells is
 checked against \code{max_cells} before anything is allocated
 (\code{zumsgpack_cell_limit}). Arrays of any other shape decode as without
 the option, and so does an empty array.
+
+\code{data_frame = TRUE} takes precedence over the other options for the
+maps that become rows: with \code{map_keys = "map"} they still become a data
+frame, not a list of \code{msgpack_map}s, and with \code{simplify = "none"} a data
+frame whose every column is a list column. \code{map_keys} and \code{simplify}
+still apply to the values in the cells. An array of empty maps, such as
+\verb{[\{\}, \{\}]}, is a data frame with as many rows and no columns.
 }
 
 \examples{

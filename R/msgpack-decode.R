@@ -74,6 +74,13 @@
 #' (`zumsgpack_cell_limit`). Arrays of any other shape decode as without
 #' the option, and so does an empty array.
 #'
+#' `data_frame = TRUE` takes precedence over the other options for the
+#' maps that become rows: with `map_keys = "map"` they still become a data
+#' frame, not a list of `msgpack_map`s, and with `simplify = "none"` a data
+#' frame whose every column is a list column. `map_keys` and `simplify`
+#' still apply to the values in the cells. An array of empty maps, such as
+#' `[{}, {}]`, is a data frame with as many rows and no columns.
+#'
 #' @param x A raw vector holding exactly one MessagePack object
 #'   (`msgpack_decode()`), or zero or more objects back to back
 #'   (`msgpack_decode_seq()`).

@@ -152,3 +152,23 @@ test_that("a data frame charges depth as the decoder does", {
   expect_identical(msgpack_encode(df, max_depth = 2), hex_raw("91 81 a1 61 01"))
   expect_true(msgpack_validate(hex_raw("91 81 a1 61 01"), max_depth = 2L))
 })
+
+test_that("data_frame = TRUE takes precedence over map_keys and simplify for rows (#94)", {
+  b <- msgpack_encode(list(list(a = 1L, b = "x"), list(a = 2L, b = list(k = 1L))))
+  plain <- data.frame(a = 1:2)
+  plain$b <- list("x", list(k = 1L))
+  expect_identical(msgpack_decode(b, data_frame = TRUE), plain)
+  # map_keys = "map": the rows are still rows; a map in a cell follows it.
+  mapped <- plain
+  mapped$b <- list("x", msgpack_map(list("k"), list(1L)))
+  expect_identical(msgpack_decode(b, data_frame = TRUE, map_keys = "map"), mapped)
+  # simplify = "none": every column a list column.
+  listed <- data.frame(a = 1:2)
+  listed$a <- list(1L, 2L)
+  listed$b <- plain$b
+  expect_identical(msgpack_decode(b, data_frame = TRUE, simplify = "none"), listed)
+  # An array of empty maps: rows, and no columns.
+  empty <- msgpack_decode(hex_raw("92 80 80"), data_frame = TRUE, map_keys = "map")
+  expect_identical(dim(empty), c(2L, 0L))
+  expect_s3_class(empty, "data.frame")
+})

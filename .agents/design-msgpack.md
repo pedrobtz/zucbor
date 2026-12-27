@@ -322,6 +322,14 @@ text-keyed maps into a data frame, columns in first-seen order, missing
 keys `NA`, each column through the lattice with the kinds its cells were
 built with, bounded by `max_cells` before allocation.
 
+`data_frame = TRUE` wins over `map_keys` and `simplify` for the maps
+that become rows: under `map_keys = "map"` an array of `str`-keyed maps
+is still a data frame, and under `simplify = "none"` one of list
+columns; both options still apply inside the cells. `[{}, {}]` is a
+data frame of two rows and no columns. (Recorded 2026-12-27, #94: the
+behaviour stands, since asking for a data frame is the more specific
+request; the docs had not said which option won.)
+
 ### 6.5 Differences from `zucbor`, in one place
 
 | | CBOR (`zucbor`) | MessagePack (`zumsgpack`) |

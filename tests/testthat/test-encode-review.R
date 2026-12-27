@@ -103,3 +103,27 @@ test_that("a data frame column of a class the encoder does not know goes through
   local_mocked_s3_method("as_msgpack", "zmpTestCash", function(x, ...) x@.Data * 10)
   expect_msgpack(df, "92 82 a1 74 0a a2 69 64 01 82 a1 74 14 a2 69 64 02")
 })
+
+test_that("a zero-row data frame is one level of max_depth, as list() is (#72)", {
+  wrap <- function(x, n) {
+    for (i in seq_len(n)) x <- list(x)
+    x
+  }
+  frames <- list(data.frame(), data.frame(a = integer(), b = character()),
+                 data.frame(a = 1L), data.frame(row.names = 1:2))
+  for (df in frames) {
+    label <- paste(nrow(df), "rows,", ncol(df), "columns")
+    if (nrow(df) == 0L) {
+      expect_identical(msgpack_encode(df, max_depth = 1), hex_raw("90"), info = label)
+      expect_identical(msgpack_encode(df), msgpack_encode(list()), info = label)
+    }
+    # At d - 1, d and d + 1 of max_depth = 4: encodable exactly when the
+    # decoder reads it at the same max_depth.
+    for (n in 1:4) {
+      x <- wrap(df, n)
+      bytes <- tryCatch(msgpack_encode(x, max_depth = 4), zumsgpack_depth_limit = function(e) NULL)
+      decodable <- msgpack_validate(msgpack_encode(x, max_depth = 20), max_depth = 4)
+      expect_identical(!is.null(bytes), decodable, info = paste(label, "in", n, "lists"))
+    }
+  }
+})

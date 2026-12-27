@@ -576,6 +576,9 @@ enumerator, since there is no vendored library's table to map.
 (256, capped at 1023 by the build phase's recursion), `max_items` (1e6,
 per object, per top-level object in a stream), `max_cells` (1e7).
 Depth counts arrays, maps and exts (an ext is one level, as a tag is).
+The encoder counts what it writes the same way, so a data frame is one
+level for its array and one more for its rows only when it has a row: a
+zero-row frame is `90`, as `list()` is (2026-12-27, #72).
 
 In a stream (`msgpack_read_seq(each =)`), `max_size` is per object too,
 and the check enforces it: the stream mode walks at most `max_size` bytes

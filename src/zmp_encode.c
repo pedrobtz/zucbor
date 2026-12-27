@@ -711,8 +711,11 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
         SET_VECTOR_ELT(cols, j, col);
         UNPROTECT(1);
     }
+    /* The rows are a level only when there is one: a zero-row frame is
+     * `90`, list()'s bytes, one level as the decoder counts it (#72). */
     zmp_check_depth(e, depth);
-    zmp_check_depth(e, depth + 1);
+    if (nr > 0)
+        zmp_check_depth(e, depth + 1);
 
     /* The keys, sorted and checked once. */
     const void *vmax = vmaxget();

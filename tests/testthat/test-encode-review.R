@@ -127,3 +127,109 @@ test_that("a zero-row data frame is one level of max_depth, as list() is (#72)",
     }
   }
 })
+
+# ---- text --------------------------------------------------------------------
+
+test_that("a latin1 string is translated exactly, as R reads latin1, or refused (#55)", {
+  latin1 <- function(bytes) {
+    x <- rawToChar(as.raw(bytes))
+    Encoding(x) <- "latin1"
+    x
+  }
+  # R reads latin1 as Windows-1252 (?Encoding). Its 0x80 .. 0x9f as Python's
+  # cp1252 codec gives them, NA for the five bytes it leaves unassigned;
+  # 0xa0 .. 0xff are U+00A0 .. U+00FF.
+  high <- c("e2 82 ac", NA, "e2 80 9a", "c6 92", "e2 80 9e", "e2 80 a6", "e2 80 a0",
+            "e2 80 a1", "cb 86", "e2 80 b0", "c5 a0", "e2 80 b9", "c5 92", NA, "c5 bd", NA,
+            NA, "e2 80 98", "e2 80 99", "e2 80 9c", "e2 80 9d", "e2 80 a2", "e2 80 93",
+            "e2 80 94", "cb 9c", "e2 84 a2", "c5 a1", "e2 80 ba", "c5 93", NA, "c5 be", "c5 b8")
+  want <- c(high, vapply(0xa0:0xff, function(b) raw_hex(as.raw(c(0xc0 + b %/% 64, 0x80 + b %% 64))),
+                         character(1)))
+  got <- vapply(0x80:0xff, function(b) tryCatch(raw_hex(msgpack_encode(latin1(b))),
+                                               zumsgpack_invalid_argument = function(e) NA_character_),
+                character(1))
+  str <- ifelse(is.na(want), NA_character_,
+                paste(sprintf("%02x", 0xa0 + (nchar(want) + 1) %/% 3), want))
+  expect_identical(got, str)
+  # Every shape takes the same translation: a hole, and one of each width.
+  for (b in c(0x81, 0x80, 0x83, 0xa0, 0xff)) {
+    expect_text(latin1(b), want[b - 0x7f], sprintf("latin1 0x%02x", b))
+  }
+  expect_text(latin1(c(0x63, 0x61, 0x66, 0xe9)), "63 61 66 c3 a9", "latin1 caf\\xe9")
+  expect_text(latin1(c(0x6b, 0x81)), NA, "latin1 k\\x81")
+  # The same text marked UTF-8 is the same key, and R's escape for 0x81 is
+  # a different text, not a collision.
+  expect_error(msgpack_encode(stats::setNames(list(1L, 2L),
+                                              c(latin1(c(0x63, 0x61, 0x66, 0xe9)), "caf\u00e9"))),
+               class = "zumsgpack_duplicate_key")
+  expect_msgpack(stats::setNames(list(1L), "k<81>"), "81 a5 6b 3c 38 31 3e 01")
+})
+
+test_that("a UTF-8 string is written as it is, valid, in every session (#55, #81)", {
+  utf8 <- function(bytes) {
+    x <- rawToChar(as.raw(bytes))
+    Encoding(x) <- "UTF-8"
+    x
+  }
+  check <- function(session) {
+    expect_text(utf8(c(0x63, 0x61, 0x66, 0xc3, 0xa9)), "63 61 66 c3 a9",
+                paste("UTF-8 caf\\xc3\\xa9,", session))
+    expect_text(utf8(c(0xe2, 0x82, 0xac)), "e2 82 ac", paste("UTF-8 euro,", session))
+    expect_text(utf8(0xff), NA, paste("UTF-8 \\xff,", session))
+    expect_text(utf8(c(0x61, 0xc3)), NA, paste("UTF-8 cut short,", session))
+    expect_text(utf8(c(0xed, 0xa0, 0x80)), NA, paste("UTF-8 surrogate,", session))
+    expect_text("plain", "70 6c 61 69 6e", paste("ASCII,", session))
+  }
+  check(Sys.getlocale("LC_CTYPE"))
+  # C can be set on every CI leg.
+  local_ctype("C")
+  check("C")
+})
+
+test_that("an unmarked string in a UTF-8 session is UTF-8, validated (#55)", {
+  if (!isTRUE(l10n_info()[["UTF-8"]])) local_ctype(c("C.UTF-8", "en_US.UTF-8", "UTF-8"))
+  expect_true(l10n_info()[["UTF-8"]])
+  # What readLines() or rawToChar() give for "caf\u00e9" read as UTF-8 bytes.
+  cafe <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  expect_identical(Encoding(cafe), "unknown")
+  expect_text(cafe, "63 61 66 c3 a9", "unmarked UTF-8, UTF-8 session")
+  expect_text(rawToChar(as.raw(c(0x63, 0xff))), NA, "unmarked \\xff, UTF-8 session")
+})
+
+test_that("an unmarked string in another session is translated exactly, or refused (#55)", {
+  # iconv() is the oracle: R's own translation from the session's encoding,
+  # NA where it is not exact.
+  translated <- function(x) {
+    y <- tryCatch(iconv(x, "", "UTF-8"), error = function(e) NA_character_)
+    if (is.na(y)) NA_character_ else raw_hex(charToRaw(y))
+  }
+  cafe <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  bad <- rawToChar(as.raw(c(0x63, 0xff)))
+  # Under C every non-ASCII byte is refused, whatever it would be in UTF-8;
+  # C can be set on every CI leg.
+  local_ctype("C")
+  expect_false(l10n_info()[["UTF-8"]])
+  if (.Platform$OS.type == "unix") expect_identical(translated(cafe), NA_character_)
+  expect_text(cafe, translated(cafe), "unmarked UTF-8, C session")
+  expect_text(bad, translated(bad), "unmarked \\xff, C session")
+  expect_text("plain", "70 6c 61 69 6e", "ASCII, C session")
+})
+
+test_that("an unmarked string in a Latin-1 session is Latin-1, translated (#55)", {
+  # macOS has a Latin-1 locale; the Linux and Windows legs usually do not,
+  # and skip.
+  local_ctype(c("en_US.ISO8859-1", "en_US.ISO-8859-1", "de_DE.ISO8859-1", "en_US.iso88591"))
+  expect_true(l10n_info()[["Latin-1"]])
+  l1 <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xe9)))
+  expect_text(l1, "63 61 66 c3 a9", "unmarked Latin-1, Latin-1 session")
+  expect_identical(raw_hex(charToRaw(iconv(l1, "", "UTF-8"))), "63 61 66 c3 a9")
+  # Bytes that are UTF-8 elsewhere are Latin-1 here: four characters.
+  cafe <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  expect_text(cafe, "63 61 66 c3 83 c2 a9", "unmarked UTF-8 bytes, Latin-1 session")
+})
+
+test_that("a string marked \"bytes\" is refused in every shape (#55)", {
+  x <- rawToChar(as.raw(c(0x61, 0xff)))
+  Encoding(x) <- "bytes"
+  expect_text(x, NA, "bytes")
+})

@@ -132,3 +132,50 @@ ts_payload <- function(n, ns) {
   be32 <- function(v) as.raw(c(v %/% 2^24, (v %/% 2^16) %% 256, (v %/% 2^8) %% 256, v %% 256))
   if (n == 8L) c(be32(ns * 4), raw(4)) else c(be32(ns), raw(8))
 }
+
+# test-encode-review.R
+
+# Sets LC_CTYPE to the first of `locales` the platform can set, until the
+# calling test ends, or skips the test. Returns the locale set.
+local_ctype <- function(locales, frame = parent.frame()) {
+  old <- Sys.getlocale("LC_CTYPE")
+  for (l in locales) {
+    if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))) {
+      withr::defer(Sys.setlocale("LC_CTYPE", old), envir = frame)
+      return(invisible(l))
+    }
+  }
+  testthat::skip(paste("cannot set LC_CTYPE to any of", paste(locales, collapse = ", ")))
+}
+
+# A string as a value, a name, a factor level and a data frame column name,
+# and the encoding of each when the string's UTF-8 bytes are `hex`.
+text_shapes <- function(s) {
+  list(value = s, name = stats::setNames(list(1L), s), level = factor(s),
+       column = stats::setNames(data.frame(1L), s))
+}
+text_shapes_hex <- function(hex) {
+  n <- length(hex_raw(hex))
+  str <- paste(if (n < 32) sprintf("%02x", 0xa0 + n) else sprintf("d9 %02x", n), hex)
+  list(value = str, name = paste("81", str, "01"), level = str,
+       column = paste("91 81", str, "01"))
+}
+
+# Every shape of s encodes as the shapes of hex, or every one is refused as
+# zumsgpack_invalid_argument when hex is NA.
+expect_text <- function(s, hex, label) {
+  shapes <- text_shapes(s)
+  want <- if (is.na(hex)) NULL else text_shapes_hex(hex)
+  for (k in names(shapes)) {
+    info <- paste(label, "as a", k)
+    if (is.null(want)) {
+      e <- expect_error(msgpack_encode(shapes[[k]]), class = "zumsgpack_invalid_argument",
+                        info = info)
+      expect_identical(e$status, "ZMP_ERR_INVALID_VALUE", info = info)
+    } else {
+      b <- msgpack_encode(shapes[[k]])
+      expect_identical(raw_hex(b), raw_hex(hex_raw(want[[k]])), info = info)
+      expect_true(msgpack_validate(b), info = info)
+    }
+  }
+}

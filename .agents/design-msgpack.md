@@ -377,6 +377,19 @@ no `as_msgpack()` method converted, one that extends a basic type
 included (2026-12-27, #61: `contains = "numeric"` was written as its
 number, its slots dropped).
 
+Text is a string's UTF-8 bytes, exactly, or the string is refused as
+`zumsgpack_invalid_argument`; it is never an escape (2026-12-27, #55:
+`Rf_translateCharUTF8()` writes `<xx>` for a byte it cannot translate, so
+the bytes depended on the locale and a latin1 `"k\x81"` collided with the
+name `"k<81>"`). ASCII is written as it is; a UTF-8-marked string is
+validated; a latin1-marked one is translated as R reads latin1, as
+Windows-1252, from a table, its five unassigned bytes (0x81, 0x8d, 0x8f,
+0x90, 0x9d) refused; an unmarked one is validated in a UTF-8 session and
+translated by `Riconv` from the session's encoding otherwise, refused on
+any failure; a `"bytes"` one is refused. Names and factor levels take the
+same path. So an unmarked non-ASCII string's bytes depend on the
+session's encoding, as R's own reading of it does.
+
 Two things CBOR has and MessagePack lacks change the table: there is no
 bignum, so an `msgpack_bigint` outside 64 bits is
 `zumsgpack_unrepresentable` on encode rather than a tag; and there is no

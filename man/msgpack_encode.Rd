@@ -75,6 +75,17 @@ first, so a method can say how to write it; without one it is written as
 its underlying type. A data frame column of such a class goes through it
 once, whole, and must come back with one element per row.
 
+Text is written as UTF-8, exactly. An ASCII string is written as it is;
+one marked UTF-8 must be valid UTF-8; one marked latin1 is translated as
+R reads latin1, as Windows-1252; an unmarked one is read in the
+session's encoding (\code{l10n_info()}), so mark it with \code{\link[=enc2utf8]{enc2utf8()}} for
+bytes that do not depend on the session. A string that cannot be written
+exactly is \code{zumsgpack_invalid_argument}: invalid UTF-8, a latin1 byte
+Windows-1252 has no character for (0x81, 0x8d, 0x8f, 0x90, 0x9d), an
+unmarked string the session's encoding cannot translate, or one marked
+\code{"bytes"}. The encoder never writes an escape such as R's \verb{<81>}. Names
+and factor levels follow the same rule.
+
 Whole doubles become integers because R has no integer literal: \code{-7}
 written in R is a double, and as a float it would be a different value
 from the integer a protocol expects. So \code{1L} and \code{1} encode identically.

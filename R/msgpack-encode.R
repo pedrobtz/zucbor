@@ -32,6 +32,17 @@
 #' its underlying type. A data frame column of such a class goes through it
 #' once, whole, and must come back with one element per row.
 #'
+#' Text is written as UTF-8, exactly. An ASCII string is written as it is;
+#' one marked UTF-8 must be valid UTF-8; one marked latin1 is translated as
+#' R reads latin1, as Windows-1252; an unmarked one is read in the
+#' session's encoding (`l10n_info()`), so mark it with [enc2utf8()] for
+#' bytes that do not depend on the session. A string that cannot be written
+#' exactly is `zumsgpack_invalid_argument`: invalid UTF-8, a latin1 byte
+#' Windows-1252 has no character for (0x81, 0x8d, 0x8f, 0x90, 0x9d), an
+#' unmarked string the session's encoding cannot translate, or one marked
+#' `"bytes"`. The encoder never writes an escape such as R's `<81>`. Names
+#' and factor levels follow the same rule.
+#'
 #' Whole doubles become integers because R has no integer literal: `-7`
 #' written in R is a double, and as a float it would be a different value
 #' from the integer a protocol expects. So `1L` and `1` encode identically.
@@ -130,6 +141,9 @@ zmp_encode <- function(x, sequence, auto_unbox, max_depth, floats, call) {
   zmp_arg_flag(auto_unbox, "auto_unbox", call)
   zmp_arg_limit(max_depth, "max_depth", zmp_max_depth_cap(), allow_inf = FALSE, call)
   floats <- zmp_arg_choice(floats, "floats", c("double", "shortest"), call)
-  opts <- as.integer(c(sequence, auto_unbox, max_depth, floats))
+  # Whether an unmarked string is UTF-8 already, or must be translated from
+  # the session's encoding (src/zmp_encode.c, utf8_of()).
+  native_utf8 <- isTRUE(l10n_info()[["UTF-8"]])
+  opts <- as.integer(c(sequence, auto_unbox, max_depth, floats, native_utf8))
   .Call(zmp_encode_raw, x, opts, call, topenv())
 }

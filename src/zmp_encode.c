@@ -12,6 +12,7 @@
  * Every multi-byte field is written big-endian through zubin's puts, byte
  * by byte, so a big-endian host writes the same bytes. */
 
+#include <errno.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,8 @@
 
 #include "zmp.h"
 #include "zmp_encode.h"
+
+#include <R_ext/Riconv.h>
 
 typedef struct {
     const uint8_t *key;
@@ -179,17 +182,123 @@ static void put_str_head(zmp_encoder *e, size_t n)
         zmp_fail_encode(e, ZMP_ERR_UNREPRESENTABLE, "a string longer than MessagePack's 2^32 - 1 bytes");
 }
 
-/* A CHARSXP as UTF-8 bytes, valid or refused. Allocates in R_alloc(); the
- * caller restores vmax when done with the bytes. */
+/* Windows-1252's 0x80 .. 0x9f as Unicode code points, 0 for the five bytes
+ * it leaves unassigned; 0xa0 .. 0xff are U+00A0 .. U+00FF, as in Latin-1.
+ * R translates a latin1-marked string as Windows-1252 (?Encoding), and so
+ * does the encoder, from this table rather than iconv(), whose platforms
+ * disagree on the unassigned bytes. */
+static const uint16_t cp1252_high[32] = {
+    0x20ac, 0, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
+    0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017d, 0,
+    0, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+    0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0, 0x017e, 0x0178
+};
+
+static int is_ascii(const char *p, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+        if ((unsigned char) p[i] >= 0x80)
+            return 0;
+    return 1;
+}
+
+/* A latin1-marked string's n bytes as UTF-8, at most 3 bytes for each. */
+static const char *from_cp1252(zmp_encoder *e, const char *p, size_t n, size_t *len)
+{
+    uint8_t *out = (uint8_t *) R_alloc(n + 1, 3);
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned c = (unsigned char) p[i];
+        if (c >= 0x80 && c < 0xa0) {
+            c = cp1252_high[c - 0x80];
+            if (c == 0)
+                zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
+                                "a latin1 string holds a byte Windows-1252, as R reads latin1, "
+                                "has no character for");
+        }
+        if (c < 0x80) {
+            out[k++] = (uint8_t) c;
+        } else if (c < 0x800) {
+            out[k++] = (uint8_t) (0xc0 | (c >> 6));
+            out[k++] = (uint8_t) (0x80 | (c & 0x3f));
+        } else {
+            out[k++] = (uint8_t) (0xe0 | (c >> 12));
+            out[k++] = (uint8_t) (0x80 | ((c >> 6) & 0x3f));
+            out[k++] = (uint8_t) (0x80 | (c & 0x3f));
+        }
+    }
+    *len = k;
+    return (const char *) out;
+}
+
+/* An unmarked string in a session whose native encoding is not UTF-8, as
+ * UTF-8 through Riconv, refused on any failure: an invalid or incomplete
+ * sequence, or a conversion iconv reports as not reversible. The
+ * descriptor is opened after the output buffer is allocated and closed
+ * before any R call, so no longjmp can leak it; a buffer that proves too
+ * small is replaced by one twice the size and the conversion started
+ * again. */
+static const char *from_native(zmp_encoder *e, const char *p, size_t n, size_t *len)
+{
+    const char *bad = "a string cannot be translated exactly from the session's encoding to UTF-8";
+    /* Room for four bytes of UTF-8 for each byte in, at first. R_alloc()
+     * refuses a size that overflows, before the descriptor is open. */
+    size_t units = n + 4;
+    for (;;) {
+        char *out = R_alloc(units, 4);
+        size_t cap = units * 4;
+        void *cd = Riconv_open("UTF-8", "");
+        if (cd == (void *) -1)
+            zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, bad);
+        const char *in = p;
+        size_t in_left = n, out_left = cap;
+        char *o = out;
+        int err = 0;
+        size_t r = Riconv(cd, &in, &in_left, &o, &out_left);
+        if (r == (size_t) -1)
+            err = errno;
+        else if (Riconv(cd, NULL, NULL, &o, &out_left) == (size_t) -1)
+            err = errno;    /* the shift sequence that ends a stateful encoding */
+        Riconv_close(cd);
+        if (err == E2BIG && units <= SIZE_MAX / 2) {
+            units *= 2;
+            continue;
+        }
+        if (err || r != 0)
+            zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, bad);
+        *len = cap - out_left;
+        return out;
+    }
+}
+
+/* A CHARSXP as UTF-8 bytes, exactly, or refused as invalid_argument: never
+ * an escape such as <xx>, which Rf_translateCharUTF8() writes for a byte it
+ * cannot translate, so that the bytes depended on the session (#55).
+ * ASCII is written as it is; a UTF-8-marked string, and an unmarked one in
+ * a UTF-8 session, are validated; a latin1-marked one is translated as R
+ * reads latin1, as Windows-1252; an unmarked one in any other session is
+ * translated from the session's encoding; a "bytes" one has no text.
+ * Names, factor levels and values all come here. May allocate in
+ * R_alloc(); the caller restores vmax when done with the bytes. */
 static const char *utf8_of(zmp_encoder *e, SEXP s, size_t *n)
 {
-    if (Rf_getCharCE(s) == CE_BYTES)
+    cetype_t ce = Rf_getCharCE(s);
+    const char *p = CHAR(s);
+    size_t len = (size_t) LENGTH(s);
+    if (ce == CE_BYTES)
         zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "a string marked as \"bytes\" has no text encoding");
-    const char *u = Rf_translateCharUTF8(s);
-    *n = strlen(u);
-    if (!zuf_utf8_valid(u, *n))
+    if (is_ascii(p, len)) {
+        *n = len;
+        return p;
+    }
+    if (ce == CE_LATIN1)
+        return from_cp1252(e, p, len, n);
+    if (ce != CE_UTF8 && !e->native_utf8)
+        p = from_native(e, p, len, &len);
+    if (!zuf_utf8_valid(p, len))
         zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "a string is not valid UTF-8");
-    return u;
+    *n = len;
+    return p;
 }
 
 void zmp_put_str(zmp_encoder *e, SEXP s)
@@ -748,10 +857,12 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
 
 /* ---- entry point ------------------------------------------------------------------ */
 
-/* opts: sequence, auto_unbox, max_depth, floats (0 double, 1 shortest). */
+/* opts: sequence, auto_unbox, max_depth, floats (0 double, 1 shortest),
+ * native_utf8 (whether the session's native encoding is UTF-8, from
+ * l10n_info()). */
 SEXP zmp_encode_raw(SEXP x, SEXP opts, SEXP call, SEXP ns)
 {
-    if (TYPEOF(opts) != INTSXP || XLENGTH(opts) != 4 || TYPEOF(ns) != ENVSXP)
+    if (TYPEOF(opts) != INTSXP || XLENGTH(opts) != 5 || TYPEOF(ns) != ENVSXP)
         Rf_error("zmp_encode_raw: arguments must be validated in R");
     const int *o = INTEGER(opts);
     int sequence = o[0];
@@ -760,6 +871,7 @@ SEXP zmp_encode_raw(SEXP x, SEXP opts, SEXP call, SEXP ns)
     e.auto_unbox = o[1];
     e.max_depth = o[2];
     e.floats_shortest = o[3];
+    e.native_utf8 = o[4];
     e.call = call;
     e.ns = ns;
     if (e.max_depth < 1 || e.max_depth > ZMP_MAX_DEPTH_CAP)

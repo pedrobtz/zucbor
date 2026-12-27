@@ -87,16 +87,23 @@ test_that("duplicate_keys = TRUE accepts them", {
   expect_true(msgpack_validate(hex_raw("82 01 c0 01 c0"), duplicate_keys = TRUE))
 })
 
-test_that("a large map is sorted in O(n log n) and checked", {
-  n <- 20000L
-  keys <- lapply(seq_len(n) - 1L, function(i)
-    as.raw(c(0xcd, i %/% 256L, i %% 256L, 0xc0)))
-  head <- as.raw(c(0xde, n %/% 256L, n %% 256L))
-  x <- c(head, unlist(rev(keys)))
-  t <- system.time(ok <- msgpack_validate(x))
-  expect_true(ok)
-  expect_lt(t[["elapsed"]], 5)
+test_that("a large map is sorted in O(n log n) and checked (#76)", {
+  # Reversed keys at n and 8n: n log n takes about 10 times as long at 8n,
+  # a quadratic sort 64 times. The ratio, not a wall-clock bound, so the
+  # test holds on a slow machine and fails on a fast one with a quadratic
+  # sort (seen at about 64 with every map insertion-sorted).
+  n <- 4096L
+  small <- reversed_int_map(n)
+  large <- reversed_int_map(8L * n)
+  expect_true(msgpack_validate(small$bytes))
+  expect_true(msgpack_validate(large$bytes))
+  ratio <- seconds_per_call(function() msgpack_validate(large$bytes)) /
+    seconds_per_call(function() msgpack_validate(small$bytes))
+  expect_lt(ratio, 32)
   # The same map with its last key a copy of its first.
-  keys[[n]] <- keys[[1]]
-  expect_s3_class(fault_of(c(head, unlist(keys))), "zumsgpack_duplicate_key")
+  keys <- large$keys
+  keys[[length(keys)]] <- keys[[1]]
+  e <- fault_of(c(large$head, unlist(keys)))
+  expect_s3_class(e, "zumsgpack_duplicate_key")
+  expect_identical(e$offset, length(large$bytes) - 6)  # the later copy
 })

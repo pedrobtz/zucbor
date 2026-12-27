@@ -284,3 +284,26 @@ expect_stopped_in_c <- function(run, label) {
   expect_lt(took, full / 2, label = paste(label, "time to stop"))
   invisible(error)
 }
+
+# test-duplicate-keys.R
+
+# A map of the n uint 32 keys 0 to n - 1, each with the value nil, in
+# descending order: the keys, the map's head, and its bytes.
+reversed_int_map <- function(n) {
+  keys <- lapply(seq_len(n) - 1L, function(i)
+    as.raw(c(0xce, 0, 0, i %/% 256L, i %% 256L, 0xc0)))
+  head <- as.raw(c(0xdf, 0, 0, n %/% 256L, n %% 256L))
+  list(keys = keys, head = head, bytes = c(head, unlist(rev(keys))))
+}
+
+# f()'s elapsed time per call, over as many calls as fill 0.1 s.
+seconds_per_call <- function(f) {
+  calls <- 0L
+  started <- proc.time()[["elapsed"]]
+  repeat {
+    f()
+    calls <- calls + 1L
+    took <- proc.time()[["elapsed"]] - started
+    if (took >= 0.1) return(took / calls)
+  }
+}

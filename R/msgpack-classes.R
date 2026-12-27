@@ -9,7 +9,10 @@
 #'
 #' * `msgpack_map()` is a map whose keys are not all non-empty, unique
 #'   `str`s: integer keys, for example. `keys` and `values` are lists of
-#'   equal length, in order.
+#'   equal length, in order. It prints each value under its key, the key
+#'   as the encoder would write it and whatever the session's options:
+#'   strings quoted and escaped, numbers in the fewest digits that read
+#'   back exactly, an array as `[..]` and a map as `{..}`.
 #' * `msgpack_ext()` is an extension object: `type`, a whole number from
 #'   -128 to 127, and `data`, its payload as a raw vector. Type -1 is the
 #'   timestamp, so its `data` must be one: 4, 8 or 12 bytes, with
@@ -269,12 +272,79 @@ print.msgpack_map <- function(x, ...) {
   cat(format(x), "\n", sep = "")
   m <- unclass(x)
   for (i in seq_along(m$keys)) {
-    key <- m$keys[[i]]
-    label <- if (is.atomic(key) && length(key) == 1L && !is.raw(key)) format(key)
-             else if (inherits(key, "msgpack_ext")) format(key)
-             else paste(utils::capture.output(utils::str(key, give.head = FALSE)), collapse = " ")
-    cat("[[", trimws(label), "]]\n", sep = "")
+    cat("[[", zmp_key_label(m$keys[[i]]), "]]\n", sep = "")
     print(m$values[[i]], ...)
   }
   invisible(x)
+}
+
+# A map key as print.msgpack_map labels it: what the encoder would write,
+# in text that does not depend on the session's options (#75). Strings are
+# quoted and escaped, bidirectional controls included, so a key cannot
+# reorder the lines after it; numbers are exact, in the fewest digits that
+# read back as the same double; a vector of other than one element, or
+# I()-marked, is [..], and a named list or msgpack_map is {..}.
+zmp_key_label <- function(key) {
+  if (is.null(key)) return("NULL")
+  if (inherits(key, "msgpack_ext")) return(format(key))
+  if (inherits(key, "msgpack_map")) {
+    m <- unclass(key)
+    return(paste0("{", paste(vapply(m$keys, zmp_key_label, ""), vapply(m$values, zmp_key_label, ""),
+                             sep = ": ", collapse = ", "), "}"))
+  }
+  if (is.raw(key)) return(paste0("h'", paste(sprintf("%02x", as.integer(key)), collapse = ""), "'"))
+  nm <- names(key)
+  if (is.list(key)) {
+    items <- vapply(key, zmp_key_label, "")
+  } else {
+    items <- zmp_scalar_labels(key)
+    if (length(key) == 1L && is.null(nm) && !inherits(key, "AsIs")) return(items)
+  }
+  if (!is.null(nm)) {
+    return(paste0("{", paste(zmp_scalar_labels(nm), items, sep = ": ", collapse = ", "), "}"))
+  }
+  paste0("[", paste(items, collapse = ", "), "]")
+}
+
+zmp_scalar_labels <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  if (inherits(x, "msgpack_bigint")) return(ifelse(is.na(unclass(x)), "NA", unclass(x)))
+  if (is.character(x)) {
+    out <- encodeString(x, quote = "\"", na.encode = FALSE)
+    out <- zmp_escape_bidi(out)
+    out[is.na(x)] <- "NA"
+    return(out)
+  }
+  if (is.double(x)) {
+    x <- as.vector(unclass(x))
+    out <- sprintf("%.17g", x)
+    for (digits in 16:15) {
+      fewer <- sprintf(paste0("%.", digits, "g"), x)
+      exact <- !is.na(x) & as.numeric(fewer) == x
+      out[exact] <- fewer[exact]
+    }
+    # A whole number the encoder writes as an integer, in all its digits.
+    whole <- is.finite(x) & x == trunc(x) & abs(x) < 2^64 & !(x == 0 & 1 / x < 0)
+    out[whole] <- sprintf("%.0f", x[whole])
+    out[is.na(x)] <- "NA"
+    out[is.nan(x)] <- "NaN"
+    return(out)
+  }
+  out <- as.character(unclass(x))
+  out[is.na(x)] <- "NA"
+  out
+}
+
+# Bidirectional controls as \u escapes: encodeString() passes them, since
+# they print as nothing.
+zmp_escape_bidi <- function(s) {
+  bidi <- "[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
+  hit <- grepl(bidi, s, perl = TRUE)
+  s[hit] <- vapply(s[hit], function(t) {
+    cps <- utf8ToInt(enc2utf8(t))
+    is_bidi <- cps %in% c(0x061c, 0x200e, 0x200f, 0x202a:0x202e, 0x2066:0x2069)
+    parts <- ifelse(is_bidi, sprintf("\\u%04x", cps), vapply(cps, intToUtf8, ""))
+    enc2native(paste(parts, collapse = ""))
+  }, "", USE.NAMES = FALSE)
+  s
 }

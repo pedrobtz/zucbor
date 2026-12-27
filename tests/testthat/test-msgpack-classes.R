@@ -149,3 +149,17 @@ test_that("msgpack_bigint sorts exactly, and refuses arithmetic (#67)", {
   # as.double() is the documented way out, rounding beyond 2^53.
   expect_identical(as.double(b[1:3]) + 1, c(10, 11, -4))
 })
+
+test_that("msgpack_map labels its keys unambiguously, whatever the options (#75)", {
+  m <- labelled_map()
+  labels <- map_labels(m)
+  expect_length(labels, length(m))
+  expect_false(anyDuplicated(labels) > 0)
+  expect_identical(labels[1:2], c("[[1]]", "[[\"1\"]]"))
+  expect_identical(labels[3:5], c("[[0.30000000000000004]]", "[[0.3]]", "[[123456789.123]]"))
+  expect_identical(labels[6:8], c("[[1e-20]]", "[[9223372036854775808]]", "[[1e+300]]"))
+  expect_identical(labels[12:14], c("[[\"a\\nb\"]]", "[[\"q\\\"\\\\\"]]", "[[\"\\u202e\"]]"))
+  withr::local_options(OutDec = ",", digits = 3, scipen = -5)
+  expect_identical(map_labels(m), labels)
+  expect_snapshot(print(m))
+})

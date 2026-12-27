@@ -235,3 +235,19 @@ entry_routes <- function(arg, path, bytes = hex_raw("01"), encode = FALSE) {
 # A stand-in for bit64's integer64: a double whose bits are the integer's,
 # so its value as a double is not the integer's (#66).
 fake_integer64 <- function(bits) structure(bits, class = "integer64")
+
+# test-classes.R
+
+# A msgpack_map with a key of each kind print.msgpack_map labels, every
+# value TRUE, so that only the labels depend on the session's options (#75).
+labelled_map <- function() {
+  keys <- list(1L, "1", 0.1 + 0.2, 0.3, 123456789.123, 1e-20, 2^63, 1e300, neg_zero(), NaN, -Inf,
+               "a\nb", "q\"\\", "\u202e", NA, NULL, TRUE,
+               msgpack_bigint("18446744073709551615"), msgpack_ext(5, as.raw(1)),
+               as.raw(c(0, 255)), I(1L), c(1.5, 2), list(a = 1L, b = "x"),
+               msgpack_map(list(2L), list("y")))
+  msgpack_map(keys, rep(list(TRUE), length(keys)))
+}
+
+# The label lines of a printed msgpack_map.
+map_labels <- function(m) grep("^\\[\\[", utils::capture.output(print(m)), value = TRUE)

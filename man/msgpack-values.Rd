@@ -36,7 +36,10 @@ values back.
 \itemize{
 \item \code{msgpack_map()} is a map whose keys are not all non-empty, unique
 \code{str}s: integer keys, for example. \code{keys} and \code{values} are lists of
-equal length, in order.
+equal length, in order. It prints each value under its key, the key
+as the encoder would write it and whatever the session's options:
+strings quoted and escaped, numbers in the fewest digits that read
+back exactly, an array as \verb{[..]} and a map as \code{{..}}.
 \item \code{msgpack_ext()} is an extension object: \code{type}, a whole number from
 -128 to 127, and \code{data}, its payload as a raw vector. Type -1 is the
 timestamp, so its \code{data} must be one: 4, 8 or 12 bytes, with

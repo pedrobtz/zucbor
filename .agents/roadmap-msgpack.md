@@ -40,7 +40,7 @@ with one sub-issue per stage.
 | 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | [#48](https://github.com/pedrobtz/zumsgpack/pull/48) | 2026-12-26 |
 | 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | [#49](https://github.com/pedrobtz/zumsgpack/pull/49) | 2026-12-26 |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | [#50](https://github.com/pedrobtz/zumsgpack/pull/50) | 2026-12-26 |
-| 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | | |
+| 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | [#100](https://github.com/pedrobtz/zumsgpack/pull/100), [#101](https://github.com/pedrobtz/zumsgpack/pull/101), [#102](https://github.com/pedrobtz/zumsgpack/pull/102) | 2026-12-27 |
 <!-- markdownlint-enable MD013 -->
 
 ## Sequencing principles
@@ -1337,6 +1337,54 @@ README.
   The review skills close the Review issue; no pull request does.
 
 **Design.** —
+
+**What actually happened**
+
+- **The critical review** of 33552ec ran its four passes; the behaviour
+  pass was three `pkg-bug-hunt` hunters on Fable, one after another,
+  stopped when the third added no new root cause. Its report is
+  `.agents/reviews/2026-12-27-bug-hunt.md` (#98). Every trigger was re-run
+  on a fresh install before filing: 47 issues, #51 to #97, 9 blocking,
+  22 required, 14 suggestions and 2 questions. The blocking and required
+  ones, with #46, became the 32 sub-issues of #32.
+- **The encoder was the soft side.** Data frame columns, factor NA
+  levels, untranslatable strings, fractional Dates and `msgpack_bigint`
+  lost through `as.list()` all wrote wrong bytes with no error; five
+  findings were family 3 (a guard at one site, missing at its siblings).
+- **#46 took zucbor #102's approach**: the stream build runs under
+  `R_tryCatchError()`, so the objects before a fault reach `each` and the
+  fault carries its stream offset (#51).
+- **The fixes went in one pull request (#100)**, built by four units in
+  parallel (decode and readers; encoder; R layer and classes; tests and
+  CI), each test seen red first. The decisions, each dated in
+  `design.md`: wait on a non-blocking connection rather than refuse it
+  (#63); a misspelt reader option is `zumsgpack_invalid_argument` (#70);
+  latin1 through the package's own CP1252 table (#55); exact
+  `msgpack_bigint` comparison (#67); fault wording by direction (#71).
+- **Two suspected defects were not**: a factor with double storage cannot
+  be built at R level (`structure()` coerces it to integer, `class<-`
+  refuses it), and `msgpack_ext()` takes an `integer64` type through
+  `as.integer()`, which bit64 dispatches to its value.
+- **Found while fixing**: a blocking socket's own timeout reads as the end
+  of the input (#99, base R's; documented and deferred), and one
+  `msgpack_ext` given as `msgpack_map()`'s keys was taken apart into two
+  keys (#95, fixed).
+- **`pkg-docs`** (#101): `README.Rmd` with the r-universe install line,
+  Get started moved to the shipped, evaluated `vignettes/zumsgpack.Rmd`,
+  the usage article reshaped into "How MessagePack maps to R", and the
+  scope moved to `?zumsgpack`. Both fresh readers answered from the pages
+  alone after the fixes their answers asked for.
+- **`pkg-cran-review`** found the Title and Description quoting a format
+  (`'MessagePack'`) and an R class (`'POSIXct'`), the specification linked
+  without its author and year, `cran-comments.md` missing the noSuggests
+  and noLD legs, and an example writing to the global environment with
+  `<<-`. All fixed in the last pull request.
+- **Deviation**: the last pull request closes #32, as the coordinator
+  asked, rather than the review skills after the merge. `pkg-cran-review`
+  was clean on that pull request's head, and the full set was dispatched
+  on its merge commit.
+- The findings left past 0.1.0 are in the table below, each with its
+  issue.
 
 ---
 

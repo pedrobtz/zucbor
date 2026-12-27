@@ -1,78 +1,98 @@
+
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
 # zumsgpack
 
 <!-- badges: start -->
+
 [![R-CMD-check](https://github.com/pedrobtz/zumsgpack/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/pedrobtz/zumsgpack/actions/workflows/R-CMD-check.yaml)
 [![coverage](https://raw.githubusercontent.com/pedrobtz/zumsgpack/gh-pages/badges/coverage.svg)](https://github.com/pedrobtz/zumsgpack/actions/workflows/coverage.yaml)
 <!-- badges: end -->
 
-zumsgpack reads and writes [MessagePack](https://msgpack.org), the compact
-binary format behind Redis modules, Fluentd, neovim's RPC and many
-telemetry protocols, from R.
+zumsgpack encodes R values as [MessagePack](https://msgpack.org), the
+binary format of Fluentd’s forward protocol and neovim’s RPC, and
+decodes MessagePack into ordinary R vectors and lists.
 
-- **Untrusted input is checked whole before anything is built.** Every
-  head, length and count is checked against the bytes there are, every
-  string's UTF-8 and every timestamp's layout are verified, maps with the
-  same key twice are refused, and size, depth and item limits apply, all
-  before R allocates a thing. A five-byte header claiming four billion
-  elements costs nothing.
-- **Encoding is deterministic.** The smallest integer forms, sorted map
-  keys and one form for every value: identical R values give identical
-  bytes on every platform, which a hash or signature over the bytes needs.
-- **The mapping round-trips.** Arrays become vectors when their elements
-  agree and lists otherwise; timestamps become `POSIXct`; extension types
-  get meaning through handlers and the `as_msgpack()` generic; arrays of
-  records become data frames on request.
-
-It follows [zucbor](https://github.com/pedrobtz/zucbor)'s design for CBOR,
-so code written for one reads like code written for the other.
+- Decoding checks the whole input before it builds any R value, and
+  refuses it when a length or count claims more bytes than there are, a
+  string is not UTF-8, a map repeats a key, or a limit on size, depth or
+  items is passed. Five bytes that claim more than four billion elements
+  are refused before R allocates for them.
+- Encoding is deterministic: the same R value gives the same bytes on
+  every platform, so the bytes can be hashed or signed.
+- Timestamps become `POSIXct`, arrays of records become data frames on
+  request, and a stream can be read one object at a time, in memory
+  bounded by the largest object.
 
 ## Installation
+
+zumsgpack is not on CRAN yet. Install it from r-universe:
+
+``` r
+install.packages("zumsgpack", repos = c("https://pedrobtz.r-universe.dev", "https://cloud.r-project.org"))
+```
+
+or the development version from GitHub:
 
 ``` r
 # install.packages("pak")
 pak::pak("pedrobtz/zumsgpack")
 ```
 
-## Example
+## Usage
 
 ``` r
 library(zumsgpack)
+```
 
-b <- msgpack_encode(list(name = "sensor-1", values = c(20.5, 21.25), ok = TRUE))
+`msgpack_encode()` turns an R value into MessagePack bytes:
+
+``` r
+b <- msgpack_encode(list(name = "sensor-1", values = c(20.5, 21.5), ok = TRUE))
 b
 #>  [1] 83 a2 6f 6b c3 a4 6e 61 6d 65 a8 73 65 6e 73 6f 72 2d 31 a6 76 61 6c 75 65
-#> [26] 73 92 cb 40 34 80 00 00 00 00 00 cb 40 35 40 00 00 00 00 00
-# Map keys are sorted (shorter first), so the bytes never depend on the
-# order the list was built in.
+#> [26] 73 92 cb 40 34 80 00 00 00 00 00 cb 40 35 80 00 00 00 00 00
+```
+
+`msgpack_decode()` turns the bytes back into R values. The names come
+back in the order the encoder sorted the keys, shorter first, so the
+bytes never depend on the order the list was built in:
+
+``` r
 str(msgpack_decode(b))
 #> List of 3
 #>  $ ok    : logi TRUE
 #>  $ name  : chr "sensor-1"
-#>  $ values: num [1:2] 20.5 21.2
+#>  $ values: num [1:2] 20.5 21.5
 ```
 
-## The mapping, on one screen
+zumsgpack also reads files and streams, refuses bad input with classed
+errors, and shows where every byte went; [Get
+started](https://pedrobtz.github.io/zumsgpack/articles/zumsgpack.html)
+shows how.
 
-| MessagePack | R |
-|---|---|
-| integer | `integer`, `double` up to 2^53, then `msgpack_bigint` |
-| `float 32`, `float 64` | `double` |
-| `true`, `false`, `nil` | `logical`; `NULL`, or `NA` in a vector |
-| `str`, `bin` | `character`, `raw` |
-| array | atomic vector when the elements agree, else `list` |
-| map with string keys | named `list`; other maps `msgpack_map` |
-| timestamp (ext -1) | `POSIXct`, UTC |
-| other ext | `msgpack_ext`, or a handler's result |
+## Learn more
 
-## What it is not
+- [Get
+  started](https://pedrobtz.github.io/zumsgpack/articles/zumsgpack.html):
+  encode a record, read its bytes, decode it, and read a file of
+  records.
+- [Decode untrusted
+  MessagePack](https://pedrobtz.github.io/zumsgpack/articles/untrusted.html):
+  what the decoder checks, the limits and their defaults, and streams
+  from network peers.
+- [Recipes](https://pedrobtz.github.io/zumsgpack/articles/examples.html):
+  timestamps to the nanosecond, a type of your own, a Fluentd forward
+  stream.
+- [How MessagePack maps to
+  R](https://pedrobtz.github.io/zumsgpack/articles/mapping.html): what
+  each type becomes, both ways, and what does not round-trip.
+- [Reference](https://pedrobtz.github.io/zumsgpack/reference/index.html):
+  every function and argument, and what the package leaves out.
 
-zumsgpack does not invent a text notation for MessagePack (the format has
-none), does not read the pre-2013 "raw" type as both text and bytes, and
-has no schema language. Its deterministic encoding is its own: the
-MessagePack specification defines no canonical form, so another decoder
-is not entitled to expect one.
-
-Compared with [RcppMsgPack](https://cran.r-project.org/package=RcppMsgPack):
-zumsgpack checks input against limits before building anything, reads a
-stream in memory bounded by its largest object, converts timestamps, and
-needs no C++ runtime.
+zumsgpack follows the design of
+[zucbor](https://CRAN.R-project.org/package=zucbor), its sibling for
+CBOR, so code for one reads like code for the other; to use MessagePack
+from C++ in a package of your own, see
+[RcppMsgPack](https://CRAN.R-project.org/package=RcppMsgPack), which
+provides the msgpack-c headers.

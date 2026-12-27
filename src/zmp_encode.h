@@ -14,6 +14,7 @@ typedef struct {
     int auto_unbox;
     int floats_shortest;    /* floats = "shortest" */
     int native_utf8;        /* the session's native encoding is UTF-8 */
+    size_t items;           /* items written or sorted, for the interrupt check */
     SEXP call;
     SEXP ns;                /* the namespace, where as_msgpack() is called from */
 } zmp_encoder;

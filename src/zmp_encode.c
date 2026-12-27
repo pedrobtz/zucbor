@@ -51,6 +51,20 @@ void zmp_fail_encode(zmp_encoder *e, const char *status, const char *detail)
 
 /* ---- output ------------------------------------------------------------------ */
 
+#define ZMP_INTERRUPT_EVERY 65536u
+
+/* Every 65,536 items anywhere in an encoding -- an element, a list or map
+ * entry, a data frame cell, a step of a key sort -- an interrupt or a time
+ * limit may end it, as in the check and the build (design section 12,
+ * #68). The output and every key buffer are owned by finalized external
+ * pointers, and everything else is R_alloc()ed or PROTECTed; no iconv
+ * descriptor or other malloc()ed memory is held across a check. */
+static void tick(zmp_encoder *e)
+{
+    if (++e->items % ZMP_INTERRUPT_EVERY == 0)
+        R_CheckUserInterrupt();
+}
+
 static void check(zmp_encoder *e, zb_status st)
 {
     if (st)
@@ -414,11 +428,14 @@ static int text_cmp(const zmp_entry *a, const zmp_entry *b)
 
 /* Merge sort: deterministic, and O(n log n) on any key order. Input already
  * in order is detected in one pass and left alone. */
-static void sort_entries(zmp_entry *a, R_xlen_t n, int (*cmp)(const zmp_entry *, const zmp_entry *))
+static void sort_entries(zmp_encoder *e, zmp_entry *a, R_xlen_t n,
+                         int (*cmp)(const zmp_entry *, const zmp_entry *))
 {
     R_xlen_t run = 1;
-    while (run < n && cmp(&a[run - 1], &a[run]) < 0)
+    while (run < n && cmp(&a[run - 1], &a[run]) < 0) {
         run++;
+        tick(e);
+    }
     if (run >= n)
         return;
     zmp_entry *tmp = (zmp_entry *) R_alloc((size_t) n, sizeof(zmp_entry));
@@ -428,8 +445,10 @@ static void sort_entries(zmp_entry *a, R_xlen_t n, int (*cmp)(const zmp_entry *,
             R_xlen_t mid = lo + width < n ? lo + width : n;
             R_xlen_t hi = lo + 2 * width < n ? lo + 2 * width : n;
             R_xlen_t i = lo, j = mid, k = lo;
-            while (i < mid && j < hi)
+            while (i < mid && j < hi) {
                 dst[k++] = cmp(&src[j], &src[i]) < 0 ? src[j++] : src[i++];
+                tick(e);
+            }
             while (i < mid)
                 dst[k++] = src[i++];
             while (j < hi)
@@ -460,6 +479,7 @@ static const uint8_t *encode_key(zmp_encoder *e, SEXP key, int depth, size_t *le
      * would otherwise be the array [1], and collide with I(1L) (#59). */
     sub.auto_unbox = 1;
     zmp_encode_value(&sub, key, depth);
+    e->items = sub.items;
     size_t n = sub.out->len;
     uint8_t *buf = (uint8_t *) R_alloc(n ? n : 1, 1);
     if (n)
@@ -511,9 +531,10 @@ void zmp_put_map(zmp_encoder *e, SEXP keys, SEXP names, SEXP values, R_xlen_t n,
         else
             entries[i].key = encode_key(e, VECTOR_ELT(keys, i), depth, &entries[i].key_len);
         entries[i].index = i;
+        tick(e);
     }
     int (*cmp)(const zmp_entry *, const zmp_entry *) = text ? text_cmp : entry_cmp;
-    sort_entries(entries, n, cmp);
+    sort_entries(e, entries, n, cmp);
     for (R_xlen_t i = 1; i < n; i++)
         if (cmp(&entries[i - 1], &entries[i]) == 0)
             zmp_fail_encode(e, ZMP_ERR_DUPLICATE_KEY, "two map keys encode identically");
@@ -526,6 +547,7 @@ void zmp_put_map(zmp_encoder *e, SEXP keys, SEXP names, SEXP values, R_xlen_t n,
             zmp_encode_value(e, VECTOR_ELT(values, entries[i].index), depth);
         else
             zmp_encode_element(e, values, entries[i].index, depth);
+        tick(e);
     }
     vmaxset(vmax);
 }
@@ -715,8 +737,10 @@ void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
         }
         zmp_check_depth(e, depth);
         zmp_put_array_head(e, n);
-        for (R_xlen_t i = 0; i < n; i++)
+        for (R_xlen_t i = 0; i < n; i++) {
             zmp_encode_element(e, x, i, depth + 1);
+            tick(e);
+        }
         return;
     }
     case VECSXP: {
@@ -737,8 +761,10 @@ void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
         }
         UNPROTECT(1);
         zmp_put_array_head(e, n);
-        for (R_xlen_t i = 0; i < n; i++)
+        for (R_xlen_t i = 0; i < n; i++) {
             zmp_encode_value(e, VECTOR_ELT(x, i), depth + 1);
+            tick(e);
+        }
         return;
     }
     default:
@@ -832,8 +858,9 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
     for (R_xlen_t j = 0; j < nc; j++) {
         keys[j].key = (const uint8_t *) utf8_of(e, STRING_ELT(names, j), &keys[j].key_len);
         keys[j].index = j;
+        tick(e);
     }
-    sort_entries(keys, nc, text_cmp);
+    sort_entries(e, keys, nc, text_cmp);
     for (R_xlen_t j = 1; j < nc; j++)
         if (text_cmp(&keys[j - 1], &keys[j]) == 0)
             zmp_fail_encode(e, ZMP_ERR_DUPLICATE_KEY, "two data frame columns have the same name");
@@ -849,7 +876,10 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
                 zmp_encode_value(e, VECTOR_ELT(col, i), depth + 2);
             else
                 zmp_encode_element(e, col, i, depth + 2);
+            tick(e);
         }
+        if (nc == 0)
+            tick(e);
     }
     vmaxset(vmax);
     UNPROTECT(2);
@@ -886,8 +916,10 @@ SEXP zmp_encode_raw(SEXP x, SEXP opts, SEXP call, SEXP ns)
     e.out = zb_r_buf_get(owner);
 
     R_xlen_t items = sequence ? XLENGTH(x) : 1;
-    for (R_xlen_t i = 0; i < items; i++)
+    for (R_xlen_t i = 0; i < items; i++) {
         zmp_encode_value(&e, sequence ? VECTOR_ELT(x, i) : x, 1);
+        tick(&e);
+    }
     if (e.out->len > (size_t) R_XLEN_T_MAX)
         zmp_fail_encode(&e, ZMP_ERR_UNREPRESENTABLE, "the encoding is longer than an R vector can be");
     SEXP out = PROTECT(zb_r_buf_to_raw(e.out));

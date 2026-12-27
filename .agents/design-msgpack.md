@@ -610,7 +610,10 @@ Two MessagePack specifics:
   (the count is of pairs in the head, unlike CBOR's indefinite maps), so
   there is no odd-map guard.
 
-Interrupts every 65,536 items in both phases, as in `zucbor`.
+Interrupts every 65,536 items in both phases, as in `zucbor`, and in the
+encoder, which counts every element, list and map entry, data frame cell
+and step of a key sort (2026-12-27, #68: a 3e6-name list took over 3 s
+with no interrupt check).
 
 The `data_frame = TRUE` shape scan counts as the build for that: every
 row it reads and every object it skips is an item for the interrupt

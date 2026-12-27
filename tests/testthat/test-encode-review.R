@@ -233,3 +233,28 @@ test_that("a string marked \"bytes\" is refused in every shape (#55)", {
   Encoding(x) <- "bytes"
   expect_text(x, NA, "bytes")
 })
+
+# ---- interrupts ------------------------------------------------------------------
+
+test_that("a time limit stops a long encode in each of its loops, with nothing returned (#68)", {
+  skip_heavy()
+  withr::local_language("en")
+  # None of these runs R code inside the loop, so only the encoder's own
+  # checks every 65,536 items can stop it. Each takes 0.15 to 0.4 s here.
+  set.seed(1)
+  n <- 6e5
+  keys <- sample(sprintf("k%07d", seq_len(n)))
+  expect_time_limit(msgpack_encode(runif(4e6)), "the element loop")
+  expect_time_limit(msgpack_encode(rep(list(1L), 4e6)), "the list loop")
+  expect_time_limit(msgpack_encode_seq(rep(list(1L), 4e6)), "the sequence loop")
+  expect_time_limit(msgpack_encode(stats::setNames(rep(list(1L), n), keys)), "the map")
+  # A duplicate is found only once the keys are sorted: the sort itself
+  # must stop.
+  expect_time_limit(msgpack_encode(stats::setNames(rep(list(1L), n + 1), c(keys, keys[1]))),
+                    "the sort")
+  expect_time_limit(msgpack_encode(msgpack_map(as.list(seq_len(1e6)), rep(list(NULL), 1e6))),
+                    "the msgpack_map keys")
+  expect_time_limit(msgpack_encode(data.frame(a = seq_len(2e6), b = 1)), "the data frame rows")
+  # Nothing is left behind: the next encode works.
+  expect_identical(msgpack_encode(list(a = 1L)), hex_raw("81 a1 61 01"))
+})

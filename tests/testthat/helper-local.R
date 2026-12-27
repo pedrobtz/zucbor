@@ -179,3 +179,24 @@ expect_text <- function(s, hex, label) {
     }
   }
 }
+
+# Evaluates expr under an elapsed-time limit of `secs`, which fires at the
+# next R_CheckUserInterrupt(), as Ctrl-C does. Returns the value, NULL if
+# the limit stopped expr first, and the error.
+under_time_limit <- function(expr, secs = 0.02) {
+  value <- NULL
+  error <- tryCatch({
+    setTimeLimit(elapsed = secs, transient = TRUE)
+    value <- expr
+    NULL
+  }, error = identity, finally = setTimeLimit())
+  list(value = value, error = error)
+}
+
+# expr stopped by the time limit before it returned anything.
+expect_time_limit <- function(expr, label) {
+  r <- under_time_limit(expr)
+  expect_null(r$value, info = label)
+  expect_match(if (is.null(r$error)) "no error" else conditionMessage(r$error),
+               "elapsed time limit", info = label)
+}

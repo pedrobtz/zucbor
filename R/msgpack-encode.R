@@ -6,7 +6,7 @@
 #' @section R to MessagePack:
 #' | R | MessagePack |
 #' |---|---|
-#' | `NULL`, `NA` of any type | `nil` |
+#' | `NULL`, `NA` of a supported type | `nil` |
 #' | `TRUE`, `FALSE` | `true`, `false` |
 #' | `integer` | the smallest integer form |
 #' | `double`, whole, within -2^63 .. 2^64 - 1, not `-0` | the smallest integer form |
@@ -46,9 +46,10 @@
 #' `"bytes"`. The encoder never writes an escape such as R's `<81>`. Names
 #' and factor levels follow the same rule.
 #'
-#' Whole doubles become integers because R has no integer literal: `-7`
-#' written in R is a double, and as a float it would be a different value
-#' from the integer a protocol expects. So `1L` and `1` encode identically.
+#' Whole doubles become integers because an R number is a double unless
+#' it is written with `L`: `-7` written in R is a double, and as a float it
+#' would be a different value from the integer a protocol expects. So `1L`
+#' and `1` encode identically.
 #'
 #' These have no MessagePack form and raise `zumsgpack_unsupported_type`:
 #' complex numbers, functions, environments, external pointers, S4 objects
@@ -85,7 +86,8 @@
 #' @section Conversions that do not round-trip:
 #' Decoding what `msgpack_encode()` wrote gives back the value, except
 #' that: `NA` comes back as `NULL`, or `NA` of the vector's type; a whole
-#' double comes back as an integer; `list(1L)` and `1L` both encode as `1`;
+#' double comes back as an integer; a list whose elements agree comes back
+#' as an atomic vector, `list(1L, 2L)` as `1:2` and `list(1L)` as `I(1L)`;
 #' a `NaN` payload is not kept; a `float 32` input re-encodes as `float 64`
 #' unless `floats = "shortest"`; a factor comes back as its labels; a
 #' `Date` comes back as a `POSIXct` at midnight UTC; a `POSIXct` keeps its

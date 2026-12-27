@@ -41,9 +41,12 @@ error.
 \description{
 Checks that \code{x} holds well-formed, valid MessagePack within the given
 limits, without building any R value. This is exactly the check the
-decoders run before they build anything, so they agree about the bytes;
-they disagree only where the bytes are valid but R cannot hold the value,
-such as a \code{str} containing U+0000.
+decoders run before they build anything, so they agree about the bytes.
+A decoder can still refuse input this check passes, for what it covers
+beyond the bytes: a value R cannot hold, such as a \code{str} containing
+U+0000; an integer beyond 2^53 under \code{big_integers = "error"}; a data
+frame with more than \code{max_cells} cells; keys that collide once
+\code{map_keys = "string"} names them; and an extension handler's error.
 }
 \details{
 The check covers well-formedness (every head, length and count against

@@ -363,7 +363,7 @@ error (2026-12-27, #73).
 
 | R | MessagePack |
 | --- | --- |
-| `NULL`, `NA` of any type | `nil` |
+| `NULL`, `NA` of a supported type | `nil` |
 | `TRUE`, `FALSE` | `true`, `false` |
 | `integer` | the smallest integer form |
 | `double`, whole, within −2^63 … 2^64−1, not `-0` | the smallest integer form |

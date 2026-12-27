@@ -47,7 +47,7 @@ objects give identical bytes in every session and on every platform.
 \section{R to MessagePack}{
 \tabular{ll}{
    R \tab MessagePack \cr
-   \code{NULL}, \code{NA} of any type \tab \code{nil} \cr
+   \code{NULL}, \code{NA} of a supported type \tab \code{nil} \cr
    \code{TRUE}, \code{FALSE} \tab \code{true}, \code{false} \cr
    \code{integer} \tab the smallest integer form \cr
    \code{double}, whole, within -2^63 .. 2^64 - 1, not \code{-0} \tab the smallest integer form \cr
@@ -89,9 +89,10 @@ unmarked string the session's encoding cannot translate, or one marked
 \code{"bytes"}. The encoder never writes an escape such as R's \verb{<81>}. Names
 and factor levels follow the same rule.
 
-Whole doubles become integers because R has no integer literal: \code{-7}
-written in R is a double, and as a float it would be a different value
-from the integer a protocol expects. So \code{1L} and \code{1} encode identically.
+Whole doubles become integers because an R number is a double unless
+it is written with \code{L}: \code{-7} written in R is a double, and as a float it
+would be a different value from the integer a protocol expects. So \code{1L}
+and \code{1} encode identically.
 
 These have no MessagePack form and raise \code{zumsgpack_unsupported_type}:
 complex numbers, functions, environments, external pointers, S4 objects
@@ -133,7 +134,8 @@ platforms, which a signature or a content hash over the bytes needs.
 
 Decoding what \code{msgpack_encode()} wrote gives back the value, except
 that: \code{NA} comes back as \code{NULL}, or \code{NA} of the vector's type; a whole
-double comes back as an integer; \code{list(1L)} and \code{1L} both encode as \code{1};
+double comes back as an integer; a list whose elements agree comes back
+as an atomic vector, \code{list(1L, 2L)} as \code{1:2} and \code{list(1L)} as \code{I(1L)};
 a \code{NaN} payload is not kept; a \verb{float 32} input re-encodes as \verb{float 64}
 unless \code{floats = "shortest"}; a factor comes back as its labels; a
 \code{Date} comes back as a \code{POSIXct} at midnight UTC; a \code{POSIXct} keeps its

@@ -202,8 +202,9 @@ A `msgpack_bigint` is canonical decimal text with a class. The methods
 that split and join vectors keep it: `[`, `[[`, `as.list()`, `rep()` and
 `c()` (first argument a `msgpack_bigint`; the rest whole numbers,
 decimal text or `NULL`, anything else refused), so
-`msgpack_map(<msgpack_bigint>, values)` writes integer keys (2026-12-27,
-#58: `as.list()` had left plain character, written as `str`).
+`msgpack_map(<msgpack_bigint>, values)` writes integer keys
+(2026-12-27, #58: `as.list()` had left plain character, written as
+`str`).
 Comparisons, and `sort()`, `range()` and the rest through `xtfrm()`, are
 exact, by sign, then length, then digits, by radix ordering, which is
 bytewise in every locale; arithmetic and the `Math` and other `Summary`

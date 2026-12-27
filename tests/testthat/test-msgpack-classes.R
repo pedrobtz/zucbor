@@ -7,6 +7,18 @@ test_that("msgpack_map() pairs keys and values", {
   expect_output(print(m), "<msgpack_map: 2 entries>")
 })
 
+test_that("msgpack_map() takes one msgpack value as one key or value, not as its parts (#95)", {
+  e <- msgpack_ext(1, as.raw(2))
+  inner <- msgpack_map(list("a"), list(1L))
+  for (one in list(e, inner, data.frame(a = 1:2))) {
+    expect_error(msgpack_map(one, list(1)), class = "zumsgpack_invalid_argument")
+    expect_error(msgpack_map(list(1), one), class = "zumsgpack_invalid_argument")
+  }
+  # Wrapped in a list, each is one key or one value, written whole.
+  m <- msgpack_map(list(e), list(inner))
+  expect_identical(msgpack_encode(m), as.raw(c(0x81, 0xd4, 0x01, 0x02, 0x81, 0xa1, 0x61, 0x01)))
+})
+
 test_that("msgpack_ext() checks its type and data", {
   e <- msgpack_ext(-1, as.raw(1:4))
   expect_identical(unclass(e), list(type = -1L, data = as.raw(1:4)))

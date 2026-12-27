@@ -15,7 +15,8 @@ msgpack_bigint(x)
 }
 \arguments{
 \item{keys, values}{Lists (or vectors, taken element by element) of equal
-length.}
+length. One \code{msgpack_map}, \code{msgpack_ext} or data frame is refused: wrap
+it in \code{\link[=list]{list()}} to make it one key or one value.}
 
 \item{type}{A whole number from -128 to 127.}
 

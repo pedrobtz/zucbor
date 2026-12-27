@@ -42,7 +42,8 @@
 #' beyond 2^53.
 #'
 #' @param keys,values Lists (or vectors, taken element by element) of equal
-#'   length.
+#'   length. One `msgpack_map`, `msgpack_ext` or data frame is refused: wrap
+#'   it in [list()] to make it one key or one value.
 #' @param type A whole number from -128 to 127.
 #' @param data A raw vector.
 #' @param x Decimal strings, whole numbers, or a bit64 `integer64`.
@@ -59,6 +60,8 @@ NULL
 #' @export
 msgpack_map <- function(keys = list(), values = list()) {
   call <- sys.call()
+  zmp_arg_entries(keys, "keys", call)
+  zmp_arg_entries(values, "values", call)
   keys <- as.list(keys)
   values <- as.list(values)
   if (length(keys) != length(values)) {
@@ -72,6 +75,22 @@ msgpack_map <- function(keys = list(), values = list()) {
     list(keys = unname(keys), values = unname(values)),
     class = "msgpack_map"
   )
+}
+
+# One msgpack_map, msgpack_ext or data frame is one value: as.list() would
+# take it apart into its fields or columns, each a key or value of its own.
+zmp_arg_entries <- function(x, arg, call) {
+  if (inherits(x, c("msgpack_map", "msgpack_ext", "data.frame"))) {
+    zmp_invalid_argument(
+      arg,
+      sprintf(
+        "`%s` must be a list or vector of entries; wrap one %s in list().",
+        arg,
+        class(x)[1L]
+      ),
+      call
+    )
+  }
 }
 
 #' @rdname msgpack-values

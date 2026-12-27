@@ -127,12 +127,14 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"hard"'
+      # No `|| true` on libFuzzer's package: the canary cannot run without
+      # it, and this step is the one that should say so (#96).
       - name: Install clang with libFuzzer
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q clang
           v=$(clang -dumpversion | cut -d. -f1)
-          sudo apt-get install -y -q "libclang-rt-$v-dev" || true
+          sudo apt-get install -y -q "libclang-rt-$v-dev"
       - name: Standalone build, sanitized, over every seed
         env:
           CC: clang

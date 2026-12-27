@@ -191,7 +191,9 @@ test_that("msgpack_read_seq() reads paths and connections both ways", {
   expect_invisible(msgpack_read_seq(path, each = identity))
   con <- file(path)
   expect_identical(msgpack_read_seq(con, map_keys = "map", each = identity), 3)
-  expect_error(isOpen(con))
+  # Destroyed by the reader that opened it, not merely closed (#96).
+  expect_false(as.integer(con) %in% getAllConnections())
+  expect_error(isOpen(con), class = "simpleError")
   expect_identical(msgpack_read_seq(withr::local_tempfile(), each = identity) |>
                      tryCatch(error = function(e) class(e)[1]), "zumsgpack_io_error")
 })

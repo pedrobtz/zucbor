@@ -11,7 +11,22 @@ test_that("an unopened connection is opened and closed", {
   con <- file(path)
   expect_identical(msgpack_read(con), 1:3)
   # close() destroys an R connection, so it is gone, not merely closed.
-  expect_error(isOpen(con))
+  expect_false(as.integer(con) %in% getAllConnections())
+  expect_error(isOpen(con), class = "simpleError")
+})
+
+test_that("an empty existing file reads as an empty input (#96)", {
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  file.create(path)
+  # One object: truncated at byte 0, as msgpack_decode(raw()) is. A
+  # sequence: no objects, by path and by connection.
+  e <- expect_error(msgpack_read(path), class = "zumsgpack_parse_error")
+  expect_identical(e$status, "ZMP_ERR_TRUNCATED")
+  expect_identical(e$offset, 0)
+  expect_error(msgpack_read(file(path)), class = "zumsgpack_parse_error")
+  expect_identical(msgpack_read_seq(path), list())
+  expect_identical(msgpack_read_seq(path, each = identity), 0)
+  expect_identical(msgpack_read_seq(file(path), each = identity), 0)
 })
 
 test_that("an open connection is read from where it is and left open", {

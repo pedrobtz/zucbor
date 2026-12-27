@@ -314,6 +314,7 @@ test_that("decoding is clean under gctorture", {
               "93 c2 cb 3f f8 00 00 00 00 00 00 90")
   plain <- lapply(inputs, function(h) dec(h))
   gctorture(TRUE)
+  withr::defer(gctorture(FALSE))
   tortured <- lapply(inputs, function(h) dec(h))
   failed <- tryCatch(dec("92 01 a1 00"), error = function(e) class(e)[1])
   gctorture(FALSE)

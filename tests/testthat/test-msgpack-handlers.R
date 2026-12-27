@@ -63,8 +63,8 @@ test_that("ext_handlers is checked", {
 })
 
 test_that("as_msgpack() methods teach the encoder a class", {
-  registerS3method("as_msgpack", "zmp_test_uuid", function(x, ...)
-    msgpack_ext(37, unclass(x)), envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_uuid", function(x, ...)
+    msgpack_ext(37, unclass(x)))
   u <- structure(as.raw(1:16), class = "zmp_test_uuid")
   expect_msgpack(u, paste("d8 25", raw_hex(as.raw(1:16))))
   expect_msgpack(list(id = u), paste("81 a2 69 64 d8 25", raw_hex(as.raw(1:16))))
@@ -81,37 +81,33 @@ test_that("a class without a method is encoded as its underlying type", {
 })
 
 test_that("a method's result is not converted again, but its elements are", {
-  registerS3method("as_msgpack", "zmp_test_wrap", function(x, ...)
-    list(inner = structure(1L, class = "zmp_test_leaf")), envir = asNamespace("zumsgpack"))
-  registerS3method("as_msgpack", "zmp_test_leaf", function(x, ...) "leaf",
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_wrap", function(x, ...)
+    list(inner = structure(1L, class = "zmp_test_leaf")))
+  local_mocked_s3_method("as_msgpack", "zmp_test_leaf", function(x, ...) "leaf")
   expect_msgpack(structure(list(), class = "zmp_test_wrap"), "81 a5 69 6e 6e 65 72 a4 6c 65 61 66")
 })
 
 test_that("a method returning its own class is an error, and a method's error propagates", {
-  registerS3method("as_msgpack", "zmp_test_same", function(x, ...)
-    structure(unclass(x)[1], class = class(x)),
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_same", function(x, ...)
+    structure(unclass(x)[1], class = class(x)))
   expect_error(msgpack_encode(structure(1:2, class = "zmp_test_same")),
                class = "zumsgpack_unsupported_type")
-  registerS3method("as_msgpack", "zmp_test_fails", function(x, ...) stop("no way"),
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_fails", function(x, ...) stop("no way"))
   e <- expect_error(msgpack_encode(list(structure(1, class = "zmp_test_fails"))), "no way")
   expect_false(inherits(e, "zumsgpack_error"))
 })
 
 test_that("a method on a map key runs exactly once", {
   n <- 0L
-  registerS3method("as_msgpack", "zmp_test_count", function(x, ...) { n <<- n + 1L; 1L },
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_count", function(x, ...) { n <<- n + 1L; 1L })
   m <- msgpack_map(list(structure(0, class = "zmp_test_count")), list("v"))
   expect_msgpack(m, "81 01 a1 76")
   expect_identical(n, 1L)
 })
 
 test_that("the second cross-platform fixture is byte-identical", {
-  registerS3method("as_msgpack", "zmp_test_point", function(x, ...)
-    msgpack_ext(7, as.raw(c(unclass(x)$a, 2L))), envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_point", function(x, ...)
+    msgpack_ext(7, as.raw(c(unclass(x)$a, 2L))))
   want <- readLines(test_path("fixtures", "encode-stage4.hex"))
   expect_identical(raw_hex(msgpack_encode(mixed_value_4())), paste(want, collapse = " "))
   # Stage 3's fixture is unchanged (test-encode.R checks its bytes).

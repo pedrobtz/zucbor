@@ -26,6 +26,7 @@ Suggests:
     testthat (>= 3.3.0),
     withr
 VignetteBuilder: knitr
+Config/Needs/website: zucbor
 Config/testthat/edition: 3
 Encoding: UTF-8
 Language: en-GB

@@ -1,0 +1,10 @@
+# Loopback server: writes [1,2,3], waits `gap` seconds, writes "second", waits, writes {"k": 3}, closes.
+args <- commandArgs(TRUE); port <- as.integer(args[1]); gap <- as.numeric(args[2])
+srv <- serverSocket(port)
+con <- socketAccept(srv, blocking = TRUE, open = "wb")
+writeBin(as.raw(c(0x93, 1, 2, 3)), con); flush(con)
+Sys.sleep(gap)
+writeBin(c(as.raw(0xa6), charToRaw("second")), con); flush(con)
+Sys.sleep(gap)
+writeBin(as.raw(c(0x81, 0xa1, 0x6b, 0x03)), con); flush(con)
+close(con); close(srv)

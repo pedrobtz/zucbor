@@ -410,6 +410,13 @@ nested frame's cell *i* as its column *i*, row 1 receiving column `a` of
 every row). Writing row *i* of a nested data frame as a map is a later
 feature.
 
+A data frame column of a class the encoder does not know goes through
+`as_msgpack()` once, whole, by the same test a value takes
+(`zmp_convert()`), and the result is held to the column rules above: one
+element per row, row *i* its element *i* (2026-12-27, #54: an atomic
+column skipped the method, which a list column's cells and the same
+vector in a list took).
+
 ### 7.2 Known lossy conversions
 
 `zucbor` §7.4's table minus the rows for `undefined`, bignums and typed

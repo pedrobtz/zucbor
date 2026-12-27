@@ -19,7 +19,10 @@ Something \code{msgpack_encode()} can encode.
 }
 \description{
 \code{msgpack_encode()} calls \code{as_msgpack()} on any object whose class it does
-not know, and encodes what the method returns. A method returns
+not know, and encodes what the method returns. A data frame column of
+such a class goes through \code{as_msgpack()} once, whole, as the same vector
+in a list would; the result must have one element per row, and row \emph{i}
+is its element \emph{i}. A method returns
 something zumsgpack can encode: often a \code{\link[=msgpack_ext]{msgpack_ext()}} carrying the
 value's bytes under an extension type of the caller's choosing, or a
 plain list or vector. The default method returns \code{x} unchanged, so an

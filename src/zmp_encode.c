@@ -687,8 +687,10 @@ static void check_column(zmp_encoder *e, SEXP col, R_xlen_t nr)
  * names in the deterministic order, written once and reused for every row
  * (design section 7.1). NA is nil and the key stays; row names are not
  * written, but they give the number of rows, which a column's own length
- * need not (#52); a list column's cells are encoded as values. depth is
- * the array's level: rows are one below it and cells two. */
+ * need not (#52). A column of a class the encoder does not know goes
+ * through as_msgpack() once, whole, and row i is element i of the result
+ * (#54); a list column's cells are encoded as values. depth is the array's
+ * level: rows are one below it and cells two. */
 void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
 {
     R_xlen_t nc = XLENGTH(x);
@@ -700,8 +702,15 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
     SEXP rn = PROTECT(Rf_getAttrib(x, R_RowNamesSymbol));
     R_xlen_t nr = Rf_xlength(rn);
     UNPROTECT(1);
-    for (R_xlen_t j = 0; j < nc; j++)
-        check_column(e, VECTOR_ELT(x, j), nr);
+    /* Each column as it will be written, converted and checked. */
+    SEXP cols = PROTECT(Rf_allocVector(VECSXP, nc));
+    for (R_xlen_t j = 0; j < nc; j++) {
+        int converted;
+        SEXP col = PROTECT(zmp_convert(e, VECTOR_ELT(x, j), &converted));
+        check_column(e, col, nr);
+        SET_VECTOR_ELT(cols, j, col);
+        UNPROTECT(1);
+    }
     zmp_check_depth(e, depth);
     zmp_check_depth(e, depth + 1);
 
@@ -723,7 +732,7 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
         for (R_xlen_t k = 0; k < nc; k++) {
             put_str_head(e, keys[k].key_len);
             zmp_put(e, keys[k].key, keys[k].key_len);
-            SEXP col = VECTOR_ELT(x, keys[k].index);
+            SEXP col = VECTOR_ELT(cols, keys[k].index);
             if (TYPEOF(col) == VECSXP)
                 zmp_encode_value(e, VECTOR_ELT(col, i), depth + 2);
             else
@@ -731,7 +740,7 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
         }
     }
     vmaxset(vmax);
-    UNPROTECT(1);
+    UNPROTECT(2);
 }
 
 /* ---- entry point ------------------------------------------------------------------ */

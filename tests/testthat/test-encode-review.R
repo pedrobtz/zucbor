@@ -49,3 +49,57 @@ test_that("a data frame column that is a data frame or POSIXlt is refused (#52)"
   expect_msgpack(d, paste("92 82 a2 69 64 01 a5 69 6e 6e 65 72 91 81 a1 61 01",
                           "82 a2 69 64 02 a5 69 6e 6e 65 72 91 81 a1 61 02"))
 })
+
+test_that("a data frame column of a class the encoder does not know goes through as_msgpack() once (#54)", {
+  n <- 0L
+  local_mocked_s3_method("as_msgpack", "zmp_test_temp", function(x, ...) {
+    n <<- n + 1L
+    paste0(unclass(x), "K")
+  })
+  temp <- structure(c(1, 2), class = "zmp_test_temp")
+  df <- data.frame(id = 1:2)
+  df$t <- temp
+  expect_msgpack(df, "92 82 a1 74 a2 31 4b a2 69 64 01 82 a1 74 a2 32 4b a2 69 64 02")
+  expect_identical(n, 1L)
+  # The column and the same vector in a list take the same route: row i is
+  # element i of the method's result.
+  expect_msgpack(list(t = temp), "81 a1 74 92 a2 31 4b a2 32 4b")
+  expect_identical(msgpack_encode(df), msgpack_encode(data.frame(id = 1:2, t = c("1K", "2K"))))
+  # A list result: each cell is a value, converted in turn.
+  local_mocked_s3_method("as_msgpack", "zmp_test_cells", function(x, ...)
+    lapply(unclass(x), function(v) structure(v, class = "zmp_test_temp")))
+  df$t <- structure(c(3, 4), class = "zmp_test_cells")
+  expect_msgpack(df, "92 82 a1 74 a2 33 4b a2 69 64 01 82 a1 74 a2 34 4b a2 69 64 02")
+  # I() alone is not a class; a class without a method is its underlying type.
+  df$t <- I(c(5, 6))
+  expect_msgpack(df, "92 82 a1 74 05 a2 69 64 01 82 a1 74 06 a2 69 64 02")
+  df$t <- structure(c(5, 6), class = "zmp_test_no_method")
+  expect_msgpack(df, "92 82 a1 74 05 a2 69 64 01 82 a1 74 06 a2 69 64 02")
+  # A result without one element per row, or not a column, is refused.
+  local_mocked_s3_method("as_msgpack", "zmp_test_short", function(x, ...) "one")
+  df$t <- structure(1:2, class = "zmp_test_short")
+  expect_error(msgpack_encode(df), class = "zumsgpack_invalid_argument")
+  local_mocked_s3_method("as_msgpack", "zmp_test_frame", function(x, ...)
+    data.frame(a = unclass(x)))
+  df$t <- structure(1:2, class = "zmp_test_frame")
+  expect_error(msgpack_encode(df), class = "zumsgpack_unsupported_type")
+  # A method returning its own class is an error here as in a list.
+  local_mocked_s3_method("as_msgpack", "zmp_test_same", function(x, ...)
+    structure(rev(unclass(x)), class = class(x)))
+  df$t <- structure(1:2, class = "zmp_test_same")
+  expect_error(msgpack_encode(df), class = "zumsgpack_unsupported_type")
+  expect_error(msgpack_encode(list(t = df$t)), class = "zumsgpack_unsupported_type")
+  # Classes the encoder writes itself never reach as_msgpack().
+  local_mocked_s3_method("as_msgpack", "factor", function(x, ...) stop("not called"))
+  expect_msgpack(data.frame(f = factor("a")), "91 81 a1 66 a1 61")
+  # An S4 column is refused unless a method converts it, as a value is (#61).
+  where <- new.env()
+  cash <- methods::setClass("zmpTestCash", contains = "numeric", where = where)
+  withr::defer(methods::removeClass("zmpTestCash", where = where))
+  df <- data.frame(id = 1:2)
+  df$t <- cash(c(1, 2))
+  expect_true(isS4(df$t))
+  expect_error(msgpack_encode(df), class = "zumsgpack_unsupported_type")
+  local_mocked_s3_method("as_msgpack", "zmpTestCash", function(x, ...) x@.Data * 10)
+  expect_msgpack(df, "92 82 a1 74 0a a2 69 64 01 82 a1 74 14 a2 69 64 02")
+})

@@ -1,7 +1,10 @@
 #' Teach msgpack_encode() a class
 #'
 #' `msgpack_encode()` calls `as_msgpack()` on any object whose class it does
-#' not know, and encodes what the method returns. A method returns
+#' not know, and encodes what the method returns. A data frame column of
+#' such a class goes through `as_msgpack()` once, whole, as the same vector
+#' in a list would; the result must have one element per row, and row *i*
+#' is its element *i*. A method returns
 #' something zumsgpack can encode: often a [msgpack_ext()] carrying the
 #' value's bytes under an extension type of the caller's choosing, or a
 #' plain list or vector. The default method returns `x` unchanged, so an

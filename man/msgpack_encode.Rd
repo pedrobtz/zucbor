@@ -72,7 +72,8 @@ by the column names; \code{NA} is \code{nil}, and row names are not written,
 though they give the number of rows, which every column must match. An
 object whose class zumsgpack does not know goes through \code{\link[=as_msgpack]{as_msgpack()}}
 first, so a method can say how to write it; without one it is written as
-its underlying type.
+its underlying type. A data frame column of such a class goes through it
+once, whole, and must come back with one element per row.
 
 Whole doubles become integers because R has no integer literal: \code{-7}
 written in R is a double, and as a float it would be a different value

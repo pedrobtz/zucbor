@@ -237,19 +237,27 @@ test_that("a million objects from a connection are each passed on, none kept (#8
   expect_identical(seen, 1e6)
 })
 
-test_that("an interrupt during a stream read unwinds", {
+test_that("an interrupt during a stream read unwinds (#85)", {
   skip_heavy()
-  # Long enough that no build finishes it inside the limit: a million
-  # objects, each passed to an R function.
-  one <- msgpack_encode(1:3)
-  con <- rawConnection(rep(one, 1e6))
-  on.exit(close(con))
-  interrupted <- tryCatch({
-    setTimeLimit(elapsed = 0.01, transient = TRUE)
-    zmp_read_stream(con, function(v) NULL, stream_opts(), NULL)
-    FALSE
-  }, error = function(e) TRUE, finally = setTimeLimit())
-  expect_true(interrupted)
-  # The package still works.
-  expect_identical(msgpack_decode(one), 1:3)
+  withr::local_language("en")
+  # One object of 1.5 million empty maps, then 1:3: each runs once per
+  # object, so it is the C checks inside the stream's checks and its build
+  # (under R_tryCatchError) that must stop the read, and the time limit's
+  # own error that comes out.
+  n <- 1.5e6
+  bytes <- c(empty_maps(n), msgpack_encode(1:3))
+  got <- list()
+  run <- function() {
+    got <<- list()
+    con <- rawConnection(bytes)
+    on.exit(close(con))
+    msgpack_read_seq(con, max_items = Inf, max_size = Inf,
+                     each = function(v) got[[length(got) + 1L]] <<- length(v))
+  }
+  e <- expect_stopped_in_c(run, "stream read")
+  expect_false(inherits(e, "zumsgpack_error"))
+  expect_identical(got, list())
+  # The package still works, and so does the same read.
+  expect_identical(run(), 2)
+  expect_identical(got, list(as.integer(n), 3L))
 })

@@ -251,3 +251,36 @@ labelled_map <- function() {
 
 # The label lines of a printed msgpack_map.
 map_labels <- function(m) grep("^\\[\\[", utils::capture.output(print(m)), value = TRUE)
+
+# test-interrupt.R, test-handlers.R and test-stream.R
+
+# An array of n empty maps: no R code runs while it is checked or built,
+# so only the C interrupt checks every 65,536 items can stop either.
+empty_maps <- function(n) {
+  c(hex_raw("dd"), as.raw(c(n %/% 2^24, (n %/% 2^16) %% 256, (n %/% 2^8) %% 256, n %% 256)),
+    rep(as.raw(0x80), n))
+}
+
+# run() stopped by an elapsed-time limit of a twentieth of its own
+# unlimited time, with R's time-limit error, well before it would have
+# finished: the limit fires at the next R_CheckUserInterrupt(), as Ctrl-C
+# does, so it is the C checks that stop it. Without them the call either
+# finishes or stops only once it is back in R (#85). Returns the error.
+# gc() first each time, so that collecting one run's garbage, which no
+# interrupt check can cut short, does not land inside the next.
+expect_stopped_in_c <- function(run, label) {
+  invisible(gc())
+  full <- system.time(run())[["elapsed"]]
+  invisible(gc())
+  started <- proc.time()[["elapsed"]]
+  error <- tryCatch({
+    setTimeLimit(elapsed = full / 20, transient = TRUE)
+    run()
+    NULL
+  }, error = identity, finally = setTimeLimit())
+  took <- proc.time()[["elapsed"]] - started
+  msg <- if (is.null(error)) "finished" else conditionMessage(error)
+  expect_match(msg, "reached elapsed time limit", fixed = TRUE, info = label)
+  expect_lt(took, full / 2, label = paste(label, "time to stop"))
+  invisible(error)
+}

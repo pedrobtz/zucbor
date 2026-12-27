@@ -113,21 +113,28 @@ test_that("the second cross-platform fixture is byte-identical", {
   # Stage 3's fixture is unchanged (test-encode.R checks its bytes).
 })
 
-test_that("an interrupt while handlers run unwinds, and the input then decodes", {
+test_that("an interrupt while handlers are in use unwinds, and the input then decodes (#85)", {
   skip_heavy()
-  n <- 1e5
-  x <- c(hex_raw("dd"), as.raw(c(n %/% 16777216, (n %/% 65536) %% 256, (n %/% 256) %% 256, n %% 256)),
-         rep(hex_raw("d4 05 01"), n))
-  h <- list("5" = function(data) as.integer(data) + 1L)
-  interrupted <- tryCatch({
-    setTimeLimit(elapsed = 0.01, transient = TRUE)
-    msgpack_decode(x, max_items = Inf, ext_handlers = h)
-    FALSE
-  }, error = function(e) TRUE, finally = setTimeLimit())
-  expect_true(interrupted)
-  v <- msgpack_decode(x, max_items = Inf, ext_handlers = h)
-  expect_length(v, n)
-  expect_identical(v[[n]], 2L)
+  withr::local_language("en")
+  # A handled ext first and last, around 1.5 million empty maps: the
+  # handler is the only R code, and it runs twice, so it is the C checks
+  # that must stop the decode between the two, with the first handler's
+  # value held.
+  n <- 1.5e6
+  x <- empty_maps(n + 2)
+  x <- c(x[1:5], hex_raw("d4 05 01"), x[-(1:7)], hex_raw("d4 05 02"))
+  calls <- 0L
+  h <- list("5" = function(data) {
+    calls <<- calls + 1L
+    as.integer(data) + 1L
+  })
+  run <- function() msgpack_decode(x, max_items = Inf, max_size = Inf, ext_handlers = h)
+  expect_stopped_in_c(run, "decode with handlers")
+  calls <- 0L
+  v <- run()
+  expect_identical(calls, 2L)
+  expect_length(v, n + 2)
+  expect_identical(v[c(1, n + 2)], list(2L, 3L))
 })
 
 test_that("a pairlist as ext_handlers is refused in R on every decode route (#69)", {

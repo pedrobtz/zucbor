@@ -134,3 +134,56 @@ test_that("every option is checked before any input is read (#70)", {
     close(con)
   }
 })
+
+test_that("a read that finds nothing yet on a non-blocking connection is not the end (#63)", {
+  arr <- hex_raw("93 01 02 03")
+  str <- hex_raw("a6 73 65 63 6f 6e 64")
+  map <- hex_raw("81 a1 6b 03")
+  # The peer sends each object in pieces, with reads that find nothing yet
+  # between them (incomplete), then closes the connection.
+  one <- list(arr[1:2], raw(), raw(), arr[3:4])
+  seq <- list(arr[1:2], raw(), raw(), arr[3:4], raw(), str, raw(), map[1], raw(), map[2:4])
+  con <- rawConnection(raw())
+  on.exit(close(con))
+  local({
+    local_scripted_reads(one, c(TRUE, TRUE, TRUE, TRUE))
+    expect_identical(msgpack_read(con), 1:3)
+  })
+  want <- list(1:3, "second", list(k = 3L))
+  local({
+    local_scripted_reads(seq, rep(TRUE, length(seq)))
+    expect_identical(msgpack_read_seq(con), want)
+  })
+  local({
+    local_scripted_reads(seq, rep(TRUE, length(seq)))
+    got <- list()
+    n <- msgpack_read_seq(con, each = function(v) got[[length(got) + 1L]] <<- v)
+    expect_identical(n, 3)
+    expect_identical(got, want)
+  })
+  # A read that finds nothing and was not blocked is the end of the input.
+  local({
+    local_scripted_reads(list(arr[1:2], raw(), arr[3:4]), c(TRUE, FALSE, TRUE))
+    expect_error(msgpack_read(con), class = "zumsgpack_parse_error")
+  })
+})
+
+test_that("a non-blocking connection silent for getOption(\"timeout\") is an io error (#63)", {
+  withr::local_options(timeout = 0.2)
+  con <- rawConnection(raw())
+  on.exit(close(con))
+  readers <- list(
+    read = function() msgpack_read(con),
+    read_seq = function() msgpack_read_seq(con),
+    each = function() msgpack_read_seq(con, each = identity)
+  )
+  for (r in names(readers)) {
+    local({
+      local_scripted_reads(list(hex_raw("93 01")), TRUE, forever = TRUE)
+      started <- proc.time()[["elapsed"]]
+      e <- expect_error(readers[[r]](), class = "zumsgpack_io_error")
+      expect_gte(proc.time()[["elapsed"]] - started, 0.2)
+      expect_match(conditionMessage(e), "in getOption(\"timeout\") = 0.2 s", fixed = TRUE, info = r)
+    })
+  }
+})

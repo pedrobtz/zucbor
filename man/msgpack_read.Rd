@@ -33,6 +33,12 @@ mode and closed afterwards; an open one must be binary, is read from its
 current position, and is left open. A URL or file that does not exist or
 cannot be opened fails with \code{zumsgpack_io_error}, whose message gives the
 cause.
+
+On a non-blocking connection, which \code{\link[=socketConnection]{socketConnection()}} opens by
+default, a read that finds no bytes yet is not the end of the input: it
+waits for more, and the input ends when the peer closes the connection.
+A peer silent for longer than \code{getOption("timeout")} seconds fails with
+\code{zumsgpack_io_error}.
 }
 \examples{
 path <- tempfile(fileext = ".msgpack")

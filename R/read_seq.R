@@ -77,9 +77,7 @@ zmp_read_stream <- function(con, each, opts, call, chunk = 65536L) {
   n <- 0
   repeat {
     want <- max(chunk, length(tail))
-    b <- tryCatch(readBin(con, "raw", n = want),
-                  error = function(e) zmp_abort("zumsgpack_io_error",
-                    paste0("could not read input: ", conditionMessage(e)), call = call))
+    b <- zmp_read_block(con, want, call)
     eof <- length(b) == 0L
     if (!eof) tail <- c(tail, b)
     if (length(tail) == 0L) {

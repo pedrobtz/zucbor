@@ -14,6 +14,12 @@
 #' cannot be opened fails with `zumsgpack_io_error`, whose message gives the
 #' cause.
 #'
+#' On a non-blocking connection, which [socketConnection()] opens by
+#' default, a read that finds no bytes yet is not the end of the input: it
+#' waits for more, and the input ends when the peer closes the connection.
+#' A peer silent for longer than `getOption("timeout")` seconds fails with
+#' `zumsgpack_io_error`.
+#'
 #' @param file A file path, a URL, or a connection.
 #' @param ... Arguments passed on to [msgpack_decode()]. They are checked
 #'   before the input is opened, and any other argument is
@@ -74,13 +80,49 @@ zmp_read_bounded <- function(file, max_size, call) {
   total <- 0
   repeat {
     want <- if (is.finite(max_size)) min(chunk, max_size + 1 - total) else chunk
-    b <- tryCatch(readBin(input$con, "raw", n = want),
-                  error = function(e) zmp_abort("zumsgpack_io_error",
-                    paste0("could not read input: ", conditionMessage(e)), call = call))
+    b <- zmp_read_block(input$con, want, call)
     if (length(b) == 0L) break
     chunks[[length(chunks) + 1L]] <- b
     total <- total + length(b)
     if (total > max_size) zmp_raise_fault(zmp_size_fault(max_size), call)
   }
   if (length(chunks) == 0L) raw() else unlist(chunks, use.names = FALSE)
+}
+
+# One read of at most n bytes, for both readers; raw() only at the end of
+# the input. A read that finds no bytes on a connection whose last read
+# would have blocked (isIncomplete(): a non-blocking connection, which
+# socketConnection() opens by default) is not the end: it waits for input,
+# with socketSelect() on a socket and by polling on anything else, and
+# reads again (design section 10, #63). A peer silent for longer than
+# getOption("timeout") seconds, the limit R's own connections use, is
+# zumsgpack_io_error rather than a wait without end.
+zmp_read_block <- function(con, n, call) {
+  limit <- suppressWarnings(as.numeric(getOption("timeout", 60))[1L])
+  if (is.na(limit) || limit <= 0) limit <- 60
+  started <- proc.time()[["elapsed"]]
+  pause <- 0.001
+  repeat {
+    b <- tryCatch(zmp_read_bin(con, n), error = function(e) zmp_abort("zumsgpack_io_error",
+      paste0("could not read input: ", conditionMessage(e)), call = call))
+    if (length(b) || !zmp_incomplete(con)) return(b)
+    left <- limit - (proc.time()[["elapsed"]] - started)
+    if (left <= 0) {
+      zmp_abort("zumsgpack_io_error", paste0("could not read input: nothing arrived on a ",
+        "non-blocking connection in getOption(\"timeout\") = ",
+        format(limit, scientific = FALSE, decimal.mark = "."), " s"), call = call)
+    }
+    zmp_wait_input(con, min(pause, left))
+    pause <- min(2 * pause, 0.05)
+  }
+}
+
+# The primitives zmp_read_block() is made of, apart so that tests can
+# script a connection through them.
+zmp_read_bin <- function(con, n) readBin(con, "raw", n = n)
+zmp_incomplete <- function(con) isIncomplete(con)
+zmp_wait_input <- function(con, seconds) {
+  if (inherits(con, "sockconn")) socketSelect(list(con), timeout = seconds)
+  else Sys.sleep(seconds)
+  invisible()
 }

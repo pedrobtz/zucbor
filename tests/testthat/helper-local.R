@@ -79,6 +79,28 @@ spec_formats <- function() {
   out
 }
 
+# test-read.R
+
+# A connection whose reads are scripted, through the readers' primitives,
+# so that a peer's timing is reproduced without opening a socket: read i
+# returns pieces[[i]], and isIncomplete() is then incomplete[[i]], TRUE
+# for a read that would have blocked. Past the script, every read is the
+# end of the input, or with `forever`, nothing yet.
+local_scripted_reads <- function(pieces, incomplete, forever = FALSE, env = parent.frame()) {
+  state <- new.env()
+  state$i <- 0L
+  testthat::local_mocked_bindings(
+    zmp_read_bin = function(con, n) {
+      state$i <- state$i + 1L
+      if (state$i > length(pieces)) raw() else pieces[[state$i]]
+    },
+    zmp_incomplete = function(con) {
+      if (state$i > length(pieces)) forever else incomplete[[state$i]]
+    },
+    .package = "zumsgpack", .env = env)
+  state
+}
+
 # test-stream.R
 
 # msgpack_read_seq(each =)'s options, as zmp_read_stream() takes them.

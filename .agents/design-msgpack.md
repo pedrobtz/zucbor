@@ -476,6 +476,21 @@ object over `max_size`, a build fault or a handler's error dropped the
 objects before it in the same block, and a build fault's offset counted
 from the block.)
 
+A read that finds no bytes on a connection whose read would have
+blocked (`isIncomplete()` is `TRUE`) is not the end of the input. Every
+reader waits and reads again: with `socketSelect()` on a socket, by
+polling on any other connection, for up to `getOption("timeout")` seconds
+without a byte, after which the read is `zumsgpack_io_error`. The input
+ends at a read that finds nothing and was not blocked. (Decided
+2026-12-27, #63, over refusing non-blocking connections: R opens
+`socketConnection()` non-blocking by default and has no accessor for a
+connection's blocking mode, so a refusal could only follow a read that
+found nothing, at a moment set by the peer's timing; waiting reads such a
+connection as a blocking one is read. Checked against a non-blocking
+loopback socket: every reader gets every object. A blocking socket whose
+own timeout expires returns no bytes with `isIncomplete()` `FALSE`, which
+no reader can tell from the end of the input; that is base R's.)
+
 The readers check every option first, with the user's call, before they
 open the input: `msgpack_read(con, simplify = "x")` leaves `con` where it
 was. An argument in a reader's `...` that is none of `msgpack_decode()`'s

@@ -31,6 +31,13 @@ SEXP zmp_head_table(void)
     return out;
 }
 
+/* The check phase's map key comparisons so far, as a double, for the test
+ * that holds the sort to n log2 n (#76). */
+SEXP zmp_key_compare_count(void)
+{
+    return Rf_ScalarReal((double) zmp_key_compares());
+}
+
 /* A fault as the list R's zmp_raise_fault() takes. */
 SEXP zmp_fault_sexp(const zmp_fault *fault)
 {

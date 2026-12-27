@@ -32,6 +32,8 @@ typedef struct {
     SEXP call;
     SEXP ns;                    /* where zmp_run_handler() is called from */
     uint64_t items;
+    int stream;                 /* nonzero: a build fault is returned, not raised */
+    SEXP out;                   /* zmp_decode_raw()'s result: the fault goes in [0] */
 } zmp_builder;
 
 SEXP zmp_build_value(zmp_builder *b, int *kind);

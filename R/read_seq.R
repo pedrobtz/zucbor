@@ -88,15 +88,19 @@ zmp_read_stream <- function(con, each, max_size, args, call, chunk = 65536L) {
       next
     }
     res <- .Call(zmp_decode_raw, tail, opts$codes, limits, call, opts$handlers)
+    # A fault, the check's or the build's, or a handler's error comes with
+    # the complete objects before it, which each sees first; the fault's
+    # offset is then counted from the start of the stream (#46, #51).
+    for (v in res[[2L]]) {
+      each(v)
+      n <- n + 1
+    }
     if (!is.null(res[[1L]])) {
       fault <- res[[1L]]
       fault$offset <- fault$offset + offset
       zmp_raise_fault(fault, call)
     }
-    for (v in res[[2L]]) {
-      each(v)
-      n <- n + 1
-    }
+    if (!is.null(res[[4L]])) stop(res[[4L]])
     consumed <- res[[3L]]
     if (consumed > 0) {
       tail <- tail[-seq_len(consumed)]

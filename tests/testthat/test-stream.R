@@ -76,8 +76,70 @@ test_that("#35: each object is held to max_size in one block, byte by byte and a
         expect_s3_class(res, "zumsgpack_size_limit")
         expect_identical(res$offset, as.numeric(length(pre)), info = info)
         expect_identical(res$limit_value, limit, info = info)
-        # Nothing of the object reached each, only what came before it.
-        expect_true(all(vapply(got, identical, logical(1), 7L)), info = info)
+        # Nothing of the object reached each, and what came before it did,
+        # however the stream was cut into reads (#46).
+        expect_identical(got, list(7L), info = info)
+      }
+    }
+  }
+})
+
+test_that("every object before a fault reaches each, and the fault has its stream offset (#46, #51)", {
+  # Each kind of fault, check phase and build phase: the bad object's bytes,
+  # the options that make it bad, and its class. The handler converts the
+  # good ext in the prefix and fails on the bad one's payload.
+  handler <- function(d) if (d[[1L]] == 0) stop("bad payload") else as.integer(d)
+  kinds <- list(
+    reserved = list("91 c1", list()),
+    duplicate = list("82 01 c0 01 c0", list()),
+    nul = list("92 01 a2 61 00", list()),
+    big = list("91 cf ff ff ff ff ff ff ff ff", list(big_integers = "error")),
+    collision = list("82 01 01 a1 31 02", list(map_keys = "string")),
+    cells = list("92 81 a1 61 01 81 a1 62 02", list(data_frame = TRUE, max_cells = 3)),
+    handler = list("91 d4 05 00", list(ext_handlers = list("5" = handler))),
+    size = list(raw_hex(msgpack_encode(as.raw(1:19))), list(max_size = 20))
+  )
+  class_of <- c(reserved = "zumsgpack_parse_error", duplicate = "zumsgpack_duplicate_key",
+                nul = "zumsgpack_unrepresentable", big = "zumsgpack_unrepresentable",
+                collision = "zumsgpack_duplicate_key", cells = "zumsgpack_cell_limit",
+                handler = "zumsgpack_handler_error", size = "zumsgpack_size_limit")
+  # Good objects: 1, "a", [1, 2] and an ext 5 the handler converts. The long
+  # prefix puts the fault in the second 65,536-byte read.
+  short <- hex_raw("01 a1 61 92 01 02 d4 05 07")
+  long <- c(rep(as.raw(0x01), 70000), short)
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  for (k in names(kinds)) {
+    bad <- hex_raw(kinds[[k]][[1L]])
+    opts <- kinds[[k]][[2L]]
+    decode_opts <- opts[names(opts) != "max_size"]
+    for (prefix in list(short, long)) {
+      bytes <- c(prefix, bad)
+      # The oracle: what msgpack_decode_seq() makes of the good prefix, and
+      # where it puts the fault. max_size is per object only in a stream.
+      want <- do.call(msgpack_decode_seq, c(list(prefix), decode_opts))
+      oracle <- tryCatch(do.call(msgpack_decode_seq, c(list(bytes), decode_opts)),
+                         error = identity)
+      want_offset <- if (k == "size") as.numeric(length(prefix)) else oracle$offset
+      if (k != "size") expect_s3_class(oracle, class_of[[k]])
+      writeBin(bytes, path)
+      chunks <- if (identical(prefix, short)) c(1L, 7L, 65536L) else 65536L
+      for (chunk in c(0L, chunks)) {
+        info <- sprintf("%s after %d bytes, %s", k, length(prefix),
+                        if (chunk == 0L) "by path" else paste("blocks of", chunk))
+        got <- list()
+        each <- function(v) got[[length(got) + 1L]] <<- v
+        e <- tryCatch(if (chunk == 0L) {
+          do.call(msgpack_read_seq, c(list(path, each = each), opts))
+        } else {
+          do.call(stream_of, c(list(bytes, chunk, each), opts))
+        }, error = identity)
+        expect_s3_class(e, class_of[[k]])
+        expect_identical(got, want, info = info)
+        if (k == "handler") {
+          expect_identical(conditionMessage(e$parent), "bad payload", info = info)
+        } else {
+          expect_identical(e$offset, want_offset, info = info)
+        }
       }
     }
   }

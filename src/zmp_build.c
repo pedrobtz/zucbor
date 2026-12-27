@@ -9,7 +9,9 @@
  *
  * Faults the check cannot see -- values R cannot hold -- are raised from
  * here through zmp_raise_fault() in R, which longjmps. That is safe because
- * everything held is either PROTECTed or R_alloc()ed (design section 13). */
+ * everything held is either PROTECTed or R_alloc()ed (design section 13).
+ * In stream mode the longjmp stops at zmp_decode_raw() instead, which
+ * returns the fault with the objects built before it (design section 10). */
 
 #include <math.h>
 #include <stdio.h>
@@ -28,6 +30,20 @@
 
 /* ---- faults ------------------------------------------------------------------ */
 
+/* Raises f with the user's call. In stream mode (msgpack_read_seq(each =))
+ * it is left in the result instead, and the R error only unwinds to
+ * zmp_decode_raw(), which returns it with the objects built before it: R
+ * passes those to `each`, then raises it at its stream offset (#46, #51;
+ * zucbor's #102). */
+static void build_raise(zmp_builder *b, const zmp_fault *f)
+{
+    if (b->stream) {
+        SET_VECTOR_ELT(b->out, 0, zmp_fault_sexp(f));
+        Rf_error("zumsgpack: a build fault");
+    }
+    zmp_raise(f, b->call);
+}
+
 void zmp_fail_build(zmp_builder *b, const char *status, const char *detail, size_t at)
 {
     zmp_fault f;
@@ -36,7 +52,7 @@ void zmp_fail_build(zmp_builder *b, const char *status, const char *detail, size
     f.offset = (double) at;
     f.limit = NULL;
     f.limit_value = NA_REAL;
-    zmp_raise(&f, b->call);
+    build_raise(b, &f);
 }
 
 /* Raises a fault through R's zmp_raise_fault(), with the user's call. */
@@ -699,7 +715,7 @@ static SEXP build_data_frame(zmp_builder *b, R_xlen_t n, size_t at, int *kind)
         f.offset = (double) at;
         f.limit = "max_cells";
         f.limit_value = b->max_cells;
-        zmp_raise(&f, b->call);
+        build_raise(b, &f);
     }
 
     /* The cells, each staged in its column. */
@@ -1047,13 +1063,43 @@ SEXP zmp_build_value(zmp_builder *b, int *kind)
 
 /* ---- entry point --------------------------------------------------------------- */
 
+/* The top-level objects of a sequence or a stream, built in turn. `start`
+ * is where the one being built begins, so that a stream knows where the
+ * object at fault is. */
+typedef struct {
+    zmp_builder *b;
+    SEXP items;
+    size_t n, built, start;
+} zmp_items;
+
+static SEXP build_items(void *data)
+{
+    zmp_items *st = (zmp_items *) data;
+    int kind;
+    for (; st->built < st->n; st->built++) {
+        st->start = st->b->pos;
+        SET_VECTOR_ELT(st->items, (R_xlen_t) st->built, zmp_build_value(st->b, &kind));
+    }
+    return R_NilValue;
+}
+
+static SEXP stream_error(SEXP cond, void *data)
+{
+    (void) data;
+    return cond;
+}
+
 /* opts: mode (0 one object, 1 a sequence, 2 a prefix, 3 a stream),
  * duplicate_keys, max_depth, simplify, map_keys, big_integers, ext,
- * data_frame (integer codes, validated in R). limits: max_items and
- * max_cells. handlers: NULL, or list(types, functions, namespace)
- * from R. Returns list(fault, value, consumed): a check-phase fault is
- * returned for R to raise with the user's call; a build-phase one is
- * raised here. */
+ * data_frame (integer codes, validated in R). limits: max_items, max_cells
+ * and max_size. handlers: NULL, or list(types, functions, namespace) from
+ * R. Returns list(fault, value, consumed, condition): a check-phase fault
+ * is returned for R to raise with the user's call; a build-phase one is
+ * raised here, except in stream mode. There every complete object before
+ * a fault, the check's or the build's, is built and returned with it, and
+ * consumed is where the object at fault starts; any other error while
+ * building (a handler's) is returned likewise as the condition, for R to
+ * signal again once `each` has seen those objects (#46, #51). */
 SEXP zmp_decode_raw(SEXP x, SEXP opts, SEXP limits, SEXP call, SEXP handlers)
 {
     if (TYPEOF(x) != RAWSXP || TYPEOF(opts) != INTSXP || XLENGTH(opts) != 8 ||
@@ -1086,8 +1132,13 @@ SEXP zmp_decode_raw(SEXP x, SEXP opts, SEXP limits, SEXP call, SEXP handlers)
     size_t len = (size_t) XLENGTH(x);
     zmp_plan plan;
     zmp_fault fault;
-    SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
-    if (zmp_check(buf, len, &opt, &plan, &fault)) {
+    int stream = opt.mode == ZMP_MODE_STREAM;
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, 4));
+    /* A stream's check stops at a fault with the plan of the objects before
+     * it (plan.n_items of them, ending at plan.consumed): those are built
+     * and returned with the fault. */
+    int failed = zmp_check(buf, len, &opt, &plan, &fault);
+    if (failed && (!stream || plan.n_items == 0)) {
         SET_VECTOR_ELT(out, 0, zmp_fault_sexp(&fault));
         UNPROTECT(1);
         return out;
@@ -1106,6 +1157,8 @@ SEXP zmp_decode_raw(SEXP x, SEXP opts, SEXP limits, SEXP call, SEXP handlers)
     b.data_frame = o[7];
     b.max_cells = mc;
     b.call = call;
+    b.stream = stream;
+    b.out = out;
     if (handlers != R_NilValue) {
         /* A slot per type; the functions stay protected through handlers,
          * which the caller holds. */
@@ -1131,8 +1184,27 @@ SEXP zmp_decode_raw(SEXP x, SEXP opts, SEXP limits, SEXP call, SEXP handlers)
          * and plan.consumed says where. */
         SEXP items = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t) plan.n_items));
         SET_VECTOR_ELT(out, 1, items);
-        for (size_t i = 0; i < plan.n_items; i++)
-            SET_VECTOR_ELT(items, (R_xlen_t) i, zmp_build_value(&b, &kind));
+        zmp_items st = {&b, items, plan.n_items, 0, 0};
+        if (!stream) {
+            build_items(&st);
+        } else {
+            SEXP cond = PROTECT(R_tryCatchError(build_items, &st, stream_error, NULL));
+            if (cond != R_NilValue) {
+                /* Only the objects before the one that failed. */
+                SEXP done = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t) st.built));
+                for (size_t i = 0; i < st.built; i++)
+                    SET_VECTOR_ELT(done, (R_xlen_t) i, VECTOR_ELT(items, (R_xlen_t) i));
+                SET_VECTOR_ELT(out, 1, done);
+                SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double) st.start));
+                if (VECTOR_ELT(out, 0) == R_NilValue)
+                    SET_VECTOR_ELT(out, 3, cond);
+                UNPROTECT(4);
+                return out;
+            }
+            UNPROTECT(1);
+            if (failed)
+                SET_VECTOR_ELT(out, 0, zmp_fault_sexp(&fault));
+        }
         UNPROTECT(1);
     }
     SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double) plan.consumed));

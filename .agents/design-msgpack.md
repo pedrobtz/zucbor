@@ -325,6 +325,13 @@ built with, bounded by `max_cells` before allocation.
 Everything not in this table is identical, and the two designs say so
 by cross-reference rather than by restating.
 
+The stream reader's rule on a fault is `zucbor`'s, since its #102: every
+complete object before a fault, the check's or the build's, or a
+handler's error, reaches `each` first, and the fault's offset counts from
+the start of the stream (2026-12-27, #46, #51: zumsgpack had drifted
+from it, so what `each` saw depended on how the stream was cut into
+reads).
+
 ## 7. R to MessagePack
 
 ### 7.1 The mapping
@@ -445,6 +452,20 @@ objects back to back with no framing, which MessagePack streams
 `msgpack_read_seq(each =)` reads such a stream in memory bounded by
 its largest object. There is no MessagePack equivalent of CBOR's
 self-describe tag, so a stream is identified by its caller.
+
+A fault stops the stream after `each` has seen every object before it,
+whichever block those arrived in. In stream mode the check stops at a
+fault with the plan of the complete objects before it; the build makes
+those objects and catches its own fault, or a handler's error, with
+`R_tryCatchError()`, returning the objects built before it with the
+fault (or the condition) and where the object at fault starts. R passes
+the objects to `each`, then raises the fault with the stream offset of
+the block added, or signals the handler's condition again. A build fault
+is then at its stream offset, as a check fault always was. (Decided
+2026-12-27, #46 and #51, as `zucbor`'s #102: a malformed object, an
+object over `max_size`, a build fault or a handler's error dropped the
+objects before it in the same block, and a build fault's offset counted
+from the block.)
 
 ## 11. Errors
 

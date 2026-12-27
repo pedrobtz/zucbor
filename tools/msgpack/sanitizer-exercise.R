@@ -81,6 +81,28 @@ for (chunk in c(1L, 3L, 7L)) {
            zumsgpack_error = function(e) NULL)
   close(con)
 }
+# A fault in the build, and a handler's error, after good objects in the
+# same block: the build catches its own fault and returns what it built
+# (#46, #51).
+good <- as.raw(c(0x01, 0xa1, 0x61, 0x92, 0x01, 0x02, 0xd4, 0x05, 0x07))
+faults <- list(
+  list(as.raw(c(0x92, 0x01, 0xa2, 0x61, 0x00)), list()),
+  list(as.raw(c(0x91, 0xcf, rep(0xff, 8))), list(big_integers = "error")),
+  list(as.raw(c(0x82, 0x01, 0x01, 0xa1, 0x31, 0x02)), list(map_keys = "string")),
+  list(as.raw(c(0x92, 0x81, 0xa1, 0x61, 0x01, 0x81, 0xa1, 0x62, 0x02)),
+       list(data_frame = TRUE, max_cells = 3)),
+  list(as.raw(c(0x91, 0xd4, 0x05, 0x00)),
+       list(ext_handlers = list("5" = function(d) if (d[[1L]] == 0) stop("no") else d))),
+  list(as.raw(0xc1), list())
+)
+for (f in faults) {
+  for (chunk in c(1L, 7L, 65536L)) {
+    con <- rawConnection(c(good, f[[1L]]))
+    tryCatch(zumsgpack:::zmp_read_stream(con, function(v) NULL, 64 * 1024^2, f[[2L]], NULL, chunk),
+             zumsgpack_error = function(e) NULL)
+    close(con)
+  }
+}
 
 # Stage 6: every seed as data frames and annotated, faults included, and a
 # wide frame against the cell budget.

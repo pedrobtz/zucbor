@@ -262,6 +262,9 @@ static const char *from_native(zmp_encoder *e, const char *p, size_t n, size_t *
         char *out = R_alloc(units, 4);
         size_t cap = units * 4;
         void *cd = Riconv_open("UTF-8", "");
+        /* No test reaches this: every platform R runs on converts its
+         * locales' encodings to UTF-8, and R's own translation would fail
+         * the same way. */
         if (cd == (void *) -1)
             zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, bad);
         const char *in = p;
@@ -274,6 +277,8 @@ static const char *from_native(zmp_encoder *e, const char *p, size_t n, size_t *
         else if (Riconv(cd, NULL, NULL, &o, &out_left) == (size_t) -1)
             err = errno;    /* the shift sequence that ends a stateful encoding */
         Riconv_close(cd);
+        /* A buffer too small: unreached in practice, as no encoding R
+         * supports needs more than four bytes of UTF-8 for one byte in. */
         if (err == E2BIG && units <= SIZE_MAX / 2) {
             units *= 2;
             continue;
@@ -346,6 +351,9 @@ static void put_bin(zmp_encoder *e, const uint8_t *p, size_t n)
 void zmp_put_ext(zmp_encoder *e, int type, const uint8_t *p, size_t n, int depth)
 {
     zmp_check_depth(e, depth);
+    /* No test reaches this (#82): both callers pass a type in range,
+     * zmp_encode_converted() after checking a msgpack_ext's, zmp_put_time()
+     * -1. It stays as the type byte's own guard. */
     if (type < -128 || type > 127)
         zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "an ext type is not from -128 to 127");
     uint8_t t = (uint8_t) (type & 0xff);

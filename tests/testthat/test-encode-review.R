@@ -289,3 +289,60 @@ test_that("the encoder's faults read in the encoder's direction (#71)", {
   expect_identical(fault("ZMP_ERR_INVALID_VALUE", "internal: an unexpected head", 3),
                    "cannot decode the input at byte 3: internal: an unexpected head")
 })
+
+# ---- error branches no test reached (#81, #82) ---------------------------------------
+
+test_that("a factor code with no level is refused (#81, #82)", {
+  refused <- function(f, label) {
+    for (x in list(f, list(f), structure(list(f = f), row.names = seq_along(f), class = "data.frame"))) {
+      e <- expect_error(msgpack_encode(x), class = "zumsgpack_invalid_argument", info = label)
+      expect_identical(e$status, "ZMP_ERR_INVALID_VALUE", info = label)
+    }
+  }
+  refused(structure(5L, levels = "a", class = "factor"), "5 of 1 level")
+  refused(structure(2L, levels = "a", class = "factor"), "2 of 1 level")
+  refused(structure(0L, levels = "a", class = "factor"), "0")
+  refused(structure(-1L, levels = "a", class = "factor"), "-1")
+  refused(structure(1L, levels = 1L, class = "factor"), "integer levels")
+  refused(structure(1L, class = "factor"), "no levels")
+  # The last code that has a level, and NA, which needs none.
+  expect_msgpack(structure(c(2L, 1L, NA), levels = c("a", "b"), class = "factor"), "93 a1 62 a1 61 c0")
+})
+
+test_that("a hand-built msgpack_bigint that is not canonical is refused (#82)", {
+  for (s in c("", "-", "01", "-01", "00", "1x", "x", "+1", " 1", "1.0", "--1", "-0", "1-")) {
+    e <- expect_error(msgpack_encode(structure(s, class = "msgpack_bigint")),
+                      class = "zumsgpack_invalid_argument", info = s)
+    expect_identical(e$status, "ZMP_ERR_INVALID_VALUE", info = s)
+  }
+  expect_msgpack(structure(c("0", "-1", "10", "9"), class = "msgpack_bigint"), "94 00 ff 0a 09")
+})
+
+test_that("an atomic object classed POSIXlt is refused, as the list one is (#82)", {
+  lt <- structure(1, class = c("POSIXlt", "POSIXt"))
+  for (x in list(lt, list(lt), list(a = lt))) {
+    e <- expect_error(msgpack_encode(x), class = "zumsgpack_unsupported_type")
+    expect_identical(e$status, "ZMP_ERR_UNSUPPORTED_TYPE")
+  }
+})
+
+test_that("a data frame without column names is refused (#82)", {
+  e <- expect_error(msgpack_encode(structure(list(1:2), row.names = 1:2, class = "data.frame")),
+                    class = "zumsgpack_invalid_argument")
+  expect_identical(e$status, "ZMP_ERR_INVALID_VALUE")
+  expect_error(msgpack_encode(structure(list(1:2, 3:4), names = c("a", NA), row.names = 1:2,
+                                        class = "data.frame")),
+               class = "zumsgpack_invalid_argument")
+})
+
+test_that("a time limit stops msgpack_annotate() in its C loop, with nothing returned (#82)", {
+  skip_heavy()
+  withr::local_language("en")
+  # The .Call itself, not msgpack_annotate(): the R code after it would hit
+  # the limit too, so only a value from C shows that C stopped.
+  x <- msgpack_encode(seq_len(1e6))
+  expect_true(msgpack_validate(x, max_items = Inf))
+  expect_time_limit(.Call(zmp_annotate_raw, x, FALSE, 256L), "annotate's lines")
+  # Nothing is left behind: the next annotation works.
+  expect_length(msgpack_annotate(msgpack_encode(1:2)), 3L)
+})

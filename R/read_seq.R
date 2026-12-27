@@ -61,16 +61,38 @@
 msgpack_read_seq <- function(file, ..., each = NULL, max_size = 64 * 1024^2) {
   call <- sys.call()
   if (!is.null(each) && !is.function(each)) {
-    zmp_invalid_argument("each", "`each` must be NULL or a function of one argument.", call)
+    zmp_invalid_argument(
+      "each",
+      "`each` must be NULL or a function of one argument.",
+      call
+    )
   }
   mode <- if (is.null(each)) zmp_mode[["seq"]] else zmp_mode[["stream"]]
-  opts <- zmp_read_options(..., .mode = mode, .max_size = max_size, .call = call)
-  if (is.null(each)) return(zmp_decode_with(zmp_read_bounded(file, max_size, call), opts, call))
-  input <- zu_open_input(file, what = "file", prefix = "zumsgpack",
-                         abort = function(arg, message) zmp_invalid_argument(arg, message, call),
-                         fail = function(message) zmp_abort("zumsgpack_io_error",
-                           paste0("could not open input: ", message), call = call))
-  if (input$close) on.exit(close(input$con), add = TRUE)
+  opts <- zmp_read_options(
+    ...,
+    .mode = mode,
+    .max_size = max_size,
+    .call = call
+  )
+  if (is.null(each)) {
+    return(zmp_decode_with(zmp_read_bounded(file, max_size, call), opts, call))
+  }
+  input <- zu_open_input(
+    file,
+    what = "file",
+    prefix = "zumsgpack",
+    abort = function(arg, message) zmp_invalid_argument(arg, message, call),
+    fail = function(message) {
+      zmp_abort(
+        "zumsgpack_io_error",
+        paste0("could not open input: ", message),
+        call = call
+      )
+    }
+  )
+  if (input$close) {
+    on.exit(close(input$con), add = TRUE)
+  }
   invisible(zmp_read_stream(input$con, each, opts, call))
 }
 
@@ -86,18 +108,29 @@ msgpack_read_seq <- function(file, ..., each = NULL, max_size = 64 * 1024^2) {
 # tests, which feed the stream in blocks of a few bytes.
 zmp_read_stream <- function(con, each, opts, call, chunk = 65536L) {
   tail <- raw()
-  offset <- 0          # stream position of tail[1]
+  offset <- 0 # stream position of tail[1]
   n <- 0
   repeat {
     want <- max(chunk, length(tail))
     b <- zmp_read_block(con, want, call)
     eof <- length(b) == 0L
-    if (!eof) tail <- c(tail, b)
+    if (!eof) {
+      tail <- c(tail, b)
+    }
     if (length(tail) == 0L) {
-      if (eof) break
+      if (eof) {
+        break
+      }
       next
     }
-    res <- .Call(zmp_decode_raw, tail, opts$codes, opts$limits, call, opts$handlers)
+    res <- .Call(
+      zmp_decode_raw,
+      tail,
+      opts$codes,
+      opts$limits,
+      call,
+      opts$handlers
+    )
     # A fault, the check's or the build's, or a handler's error comes with
     # the complete objects before it, which each sees first; the fault's
     # offset is then counted from the start of the stream (#46, #51).
@@ -110,7 +143,9 @@ zmp_read_stream <- function(con, each, opts, call, chunk = 65536L) {
       fault$offset <- fault$offset + offset
       zmp_raise_fault(fault, call)
     }
-    if (!is.null(res[[4L]])) stop(res[[4L]])
+    if (!is.null(res[[4L]])) {
+      stop(res[[4L]])
+    }
     consumed <- res[[3L]]
     if (consumed > 0) {
       tail <- tail[-seq_len(consumed)]
@@ -118,10 +153,19 @@ zmp_read_stream <- function(con, each, opts, call, chunk = 65536L) {
     }
     if (eof) {
       if (length(tail)) {
-        zmp_raise_fault(structure(list(
-          status = "ZMP_ERR_TRUNCATED", detail = "the stream ends inside an object",
-          offset = offset, limit = NA_character_, limit_value = NA_real_),
-          class = "zmp_fault"), call)
+        zmp_raise_fault(
+          structure(
+            list(
+              status = "ZMP_ERR_TRUNCATED",
+              detail = "the stream ends inside an object",
+              offset = offset,
+              limit = NA_character_,
+              limit_value = NA_real_
+            ),
+            class = "zmp_fault"
+          ),
+          call
+        )
       }
       break
     }

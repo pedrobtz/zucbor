@@ -106,31 +106,61 @@ zmp_status_class <- local({
 })
 
 zmp_fault_message <- function(fault, class) {
-  at <- if (is.na(fault$offset)) "" else
+  at <- if (is.na(fault$offset)) {
+    ""
+  } else {
     paste0(" at byte ", format(fault$offset, scientific = FALSE))
+  }
   detail <- if (is.na(fault$detail)) "" else paste0(": ", fault$detail)
   # Which way: the encoder's faults carry no offset (zmp_fail_encode() in
   # src/zmp_encode.c), and every decoding fault has one (#71).
   encoding <- is.na(fault$offset)
-  switch(class[1L],
+  switch(
+    class[1L],
     zumsgpack_parse_error = paste0("MessagePack parse error", at, detail),
     zumsgpack_invalid_error = paste0("invalid MessagePack", at, detail),
-    zumsgpack_duplicate_key = paste0("duplicate map key", at,
-      if (identical(fault$status, "ZMP_ERR_KEY_COLLISION"))
-        " once keys are converted to names" else ""),
-    zumsgpack_unrepresentable = if (encoding) paste0("cannot encode `x`", detail) else
-      paste0("MessagePack value R cannot hold", at, detail),
+    zumsgpack_duplicate_key = paste0(
+      "duplicate map key",
+      at,
+      if (identical(fault$status, "ZMP_ERR_KEY_COLLISION")) {
+        " once keys are converted to names"
+      } else {
+        ""
+      }
+    ),
+    zumsgpack_unrepresentable = if (encoding) {
+      paste0("cannot encode `x`", detail)
+    } else {
+      paste0("MessagePack value R cannot hold", at, detail)
+    },
     zumsgpack_unsupported_type = paste0("cannot encode `x`", detail),
-    zumsgpack_invalid_argument = if (encoding) paste0("cannot encode `x`", detail) else
-      paste0("cannot decode the input", at, detail),
-    zumsgpack_depth_limit = paste0("MessagePack nested deeper than max_depth = ",
-      format(fault$limit_value, scientific = FALSE), at),
-    zumsgpack_item_limit = paste0("MessagePack has more than max_items = ",
-      format(fault$limit_value, scientific = FALSE), " objects", at),
-    zumsgpack_size_limit = paste0("MessagePack input is larger than max_size = ",
-      format(fault$limit_value, scientific = FALSE), " bytes"),
-    zumsgpack_cell_limit = paste0("data frame would have more than max_cells = ",
-      format(fault$limit_value, scientific = FALSE), " cells", at),
+    zumsgpack_invalid_argument = if (encoding) {
+      paste0("cannot encode `x`", detail)
+    } else {
+      paste0("cannot decode the input", at, detail)
+    },
+    zumsgpack_depth_limit = paste0(
+      "MessagePack nested deeper than max_depth = ",
+      format(fault$limit_value, scientific = FALSE),
+      at
+    ),
+    zumsgpack_item_limit = paste0(
+      "MessagePack has more than max_items = ",
+      format(fault$limit_value, scientific = FALSE),
+      " objects",
+      at
+    ),
+    zumsgpack_size_limit = paste0(
+      "MessagePack input is larger than max_size = ",
+      format(fault$limit_value, scientific = FALSE),
+      " bytes"
+    ),
+    zumsgpack_cell_limit = paste0(
+      "data frame would have more than max_cells = ",
+      format(fault$limit_value, scientific = FALSE),
+      " cells",
+      at
+    ),
     paste0("MessagePack error", at, detail)
   )
 }
@@ -138,19 +168,37 @@ zmp_fault_message <- function(fault, class) {
 # Raises the condition for a fault returned by C.
 zmp_raise_fault <- function(fault, call = NULL) {
   class <- zmp_status_class[[fault$status]]
-  if (is.null(class)) class <- character()
+  if (is.null(class)) {
+    class <- character()
+  }
   # Built directly, not through do.call(): that would evaluate `call`, the
   # user's own expression, a second time (zucbor Stage 4).
-  cond <- list(message = zmp_fault_message(fault, class), call = call,
-               offset = fault$offset, status = fault$status,
-               limit = fault$limit, limit_value = fault$limit_value)
-  if ("zumsgpack_invalid_argument" %in% class) cond$arg <- "x"
-  stop(structure(class = c(class, "zumsgpack_error", "error", "condition"), cond))
+  cond <- list(
+    message = zmp_fault_message(fault, class),
+    call = call,
+    offset = fault$offset,
+    status = fault$status,
+    limit = fault$limit,
+    limit_value = fault$limit_value
+  )
+  if ("zumsgpack_invalid_argument" %in% class) {
+    cond$arg <- "x"
+  }
+  stop(structure(
+    class = c(class, "zumsgpack_error", "error", "condition"),
+    cond
+  ))
 }
 
 zmp_size_fault <- function(max_size) {
-  structure(list(
-    status = "ZMP_ERR_SIZE_LIMIT", detail = NA_character_, offset = NA_real_,
-    limit = "max_size", limit_value = as.numeric(max_size)
-  ), class = "zmp_fault")
+  structure(
+    list(
+      status = "ZMP_ERR_SIZE_LIMIT",
+      detail = NA_character_,
+      offset = NA_real_,
+      limit = "max_size",
+      limit_value = as.numeric(max_size)
+    ),
+    class = "zmp_fault"
+  )
 }

@@ -42,15 +42,28 @@
 #' msgpack_validate(as.raw(c(0x93, 0x01, 0x02)))         # truncated
 #' msgpack_validate(as.raw(c(0x82, 0x01, 0x00, 0xcc, 0x01, 0x00)))  # {1: 0, 1: 0}
 #' msgpack_validate(as.raw(c(0x01, 0x02)), sequence = TRUE)
-msgpack_validate <- function(x, sequence = FALSE, duplicate_keys = FALSE,
-                             max_depth = 256L, max_size = 64 * 1024^2,
-                             max_items = 1e6, error = FALSE) {
+msgpack_validate <- function(
+  x,
+  sequence = FALSE,
+  duplicate_keys = FALSE,
+  max_depth = 256L,
+  max_size = 64 * 1024^2,
+  max_items = 1e6,
+  error = FALSE
+) {
   call <- sys.call()
   zmp_arg_flag(error, "error", call)
   zmp_arg_flag(sequence, "sequence", call)
   mode <- if (sequence) zmp_mode[["seq"]] else zmp_mode[["one"]]
-  fault <- zmp_check_input(x, mode, duplicate_keys, max_depth, max_size,
-                           max_items, call)
+  fault <- zmp_check_input(
+    x,
+    mode,
+    duplicate_keys,
+    max_depth,
+    max_size,
+    max_items,
+    call
+  )
   if (is.null(fault)) {
     if (error) invisible(TRUE) else TRUE
   } else {
@@ -60,12 +73,27 @@ msgpack_validate <- function(x, sequence = FALSE, duplicate_keys = FALSE,
 
 # The check phase: argument checks, then the walk. Returns NULL or a fault;
 # a size fault is returned as one too, so msgpack_validate() can say FALSE.
-zmp_check_input <- function(x, mode, duplicate_keys, max_depth, max_size,
-                            max_items, call = NULL) {
+zmp_check_input <- function(
+  x,
+  mode,
+  duplicate_keys,
+  max_depth,
+  max_size,
+  max_items,
+  call = NULL
+) {
   zmp_arg_raw(x, "x", call)
   zmp_arg_flag(duplicate_keys, "duplicate_keys", call)
   zmp_arg_limits(max_depth, max_size, max_items, call)
-  if (length(x) > max_size) return(zmp_size_fault(max_size))
-  .Call(zmp_check_raw, x, mode, duplicate_keys, as.integer(max_depth),
-        as.numeric(max_items))
+  if (length(x) > max_size) {
+    return(zmp_size_fault(max_size))
+  }
+  .Call(
+    zmp_check_raw,
+    x,
+    mode,
+    duplicate_keys,
+    as.integer(max_depth),
+    as.numeric(max_items)
+  )
 }

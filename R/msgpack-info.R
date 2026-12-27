@@ -3,7 +3,12 @@
 # shows; test-limits.R holds every one to this list, so zumsgpack_info()
 # reports what the decoders, readers and encoders enforce (#74).
 zmp_default_limits <- function() {
-  list(max_depth = 256L, max_size = 64 * 1024^2, max_items = 1e6, max_cells = 1e7)
+  list(
+    max_depth = 256L,
+    max_size = 64 * 1024^2,
+    max_items = 1e6,
+    max_cells = 1e7
+  )
 }
 
 #' Build information

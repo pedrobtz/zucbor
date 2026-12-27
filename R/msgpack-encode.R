@@ -127,26 +127,44 @@
 #' # A timestamp, and a table as an array of records.
 #' msgpack_encode(as.POSIXct("2026-01-01", tz = "UTC"))
 #' msgpack_encode(data.frame(id = 1:2, name = c("a", "b")))
-msgpack_encode <- function(x, auto_unbox = TRUE, max_depth = 256L,
-                           floats = c("double", "shortest")) {
+msgpack_encode <- function(
+  x,
+  auto_unbox = TRUE,
+  max_depth = 256L,
+  floats = c("double", "shortest")
+) {
   zmp_encode(x, sequence = FALSE, auto_unbox, max_depth, floats, sys.call())
 }
 
 #' @rdname msgpack_encode
 #' @export
-msgpack_encode_seq <- function(x, auto_unbox = TRUE, max_depth = 256L,
-                               floats = c("double", "shortest")) {
+msgpack_encode_seq <- function(
+  x,
+  auto_unbox = TRUE,
+  max_depth = 256L,
+  floats = c("double", "shortest")
+) {
   call <- sys.call()
   # typeof(), not is.list(), which is TRUE for a pairlist (#69).
   if (typeof(x) != "list" || is.object(x)) {
-    zmp_invalid_argument("x", "`x` must be a plain list: each element is one object of the sequence.", call)
+    zmp_invalid_argument(
+      "x",
+      "`x` must be a plain list: each element is one object of the sequence.",
+      call
+    )
   }
   zmp_encode(x, sequence = TRUE, auto_unbox, max_depth, floats, call)
 }
 
 zmp_encode <- function(x, sequence, auto_unbox, max_depth, floats, call) {
   zmp_arg_flag(auto_unbox, "auto_unbox", call)
-  zmp_arg_limit(max_depth, "max_depth", zmp_max_depth_cap(), allow_inf = FALSE, call)
+  zmp_arg_limit(
+    max_depth,
+    "max_depth",
+    zmp_max_depth_cap(),
+    allow_inf = FALSE,
+    call
+  )
   floats <- zmp_arg_choice(floats, "floats", c("double", "shortest"), call)
   # Whether an unmarked string is UTF-8 already, or must be translated from
   # the session's encoding (src/zmp_encode.c, utf8_of()).

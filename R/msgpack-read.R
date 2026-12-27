@@ -34,7 +34,12 @@
 #' unlink(path)
 msgpack_read <- function(file, ..., max_size = 64 * 1024^2) {
   call <- sys.call()
-  opts <- zmp_read_options(..., .mode = zmp_mode[["one"]], .max_size = max_size, .call = call)
+  opts <- zmp_read_options(
+    ...,
+    .mode = zmp_mode[["one"]],
+    .max_size = max_size,
+    .call = call
+  )
   zmp_decode_with(zmp_read_bounded(file, max_size, call), opts, call)
 }
 
@@ -44,44 +49,83 @@ msgpack_read <- function(file, ..., max_size = 64 * 1024^2) {
 # user's call, which this function is given rather than finding (#70). An
 # argument that is none of them is refused here, since R would otherwise
 # refuse it against this function.
-zmp_read_options <- function(simplify = c("preserve", "none"),
-                             map_keys = c("auto", "map", "string"),
-                             ext = c("convert", "keep"),
-                             big_integers = c("bigint", "double", "error"),
-                             duplicate_keys = FALSE, max_depth = 256L,
-                             max_items = 1e6, ext_handlers = NULL,
-                             data_frame = FALSE, max_cells = 1e7, ...,
-                             .mode, .max_size, .call) {
+zmp_read_options <- function(
+  simplify = c("preserve", "none"),
+  map_keys = c("auto", "map", "string"),
+  ext = c("convert", "keep"),
+  big_integers = c("bigint", "double", "error"),
+  duplicate_keys = FALSE,
+  max_depth = 256L,
+  max_items = 1e6,
+  ext_handlers = NULL,
+  data_frame = FALSE,
+  max_cells = 1e7,
+  ...,
+  .mode,
+  .max_size,
+  .call
+) {
   if (...length()) {
     arg <- c(...names(), "")[[1L]]
     if (is.na(arg) || !nzchar(arg)) {
-      zmp_invalid_argument("...", "too many arguments: the options are msgpack_decode()'s.",
-                           .call)
+      zmp_invalid_argument(
+        "...",
+        "too many arguments: the options are msgpack_decode()'s.",
+        .call
+      )
     }
-    zmp_invalid_argument(arg, sprintf("unused argument `%s`: the options are msgpack_decode()'s.",
-                                      arg), .call)
+    zmp_invalid_argument(
+      arg,
+      sprintf("unused argument `%s`: the options are msgpack_decode()'s.", arg),
+      .call
+    )
   }
-  zmp_decode_options(.mode, simplify, map_keys, ext, big_integers, duplicate_keys,
-                     max_depth, .max_size, max_items, ext_handlers, data_frame,
-                     max_cells, .call)
+  zmp_decode_options(
+    .mode,
+    simplify,
+    map_keys,
+    ext,
+    big_integers,
+    duplicate_keys,
+    max_depth,
+    .max_size,
+    max_items,
+    ext_handlers,
+    data_frame,
+    max_cells,
+    .call
+  )
 }
 
 # Reads at most max_size + 1 bytes: one past the limit is enough to know the
 # input is too big, and nothing more is ever held (design section 10).
 zmp_read_bounded <- function(file, max_size, call) {
   zmp_arg_limit(max_size, "max_size", 2^53, allow_inf = TRUE, call)
-  input <- zu_open_input(file, what = "file", prefix = "zumsgpack",
-                         abort = function(arg, message) zmp_invalid_argument(arg, message, call),
-                         fail = function(message) zmp_abort("zumsgpack_io_error",
-                           paste0("could not open input: ", message), call = call))
-  if (input$close) on.exit(close(input$con), add = TRUE)
+  input <- zu_open_input(
+    file,
+    what = "file",
+    prefix = "zumsgpack",
+    abort = function(arg, message) zmp_invalid_argument(arg, message, call),
+    fail = function(message) {
+      zmp_abort(
+        "zumsgpack_io_error",
+        paste0("could not open input: ", message),
+        call = call
+      )
+    }
+  )
+  if (input$close) {
+    on.exit(close(input$con), add = TRUE)
+  }
   chunk <- 65536L
   chunks <- list()
   total <- 0
   repeat {
     want <- if (is.finite(max_size)) min(chunk, max_size + 1 - total) else chunk
     b <- zmp_read_block(input$con, want, call)
-    if (length(b) == 0L) break
+    if (length(b) == 0L) {
+      break
+    }
     chunks[[length(chunks) + 1L]] <- b
     total <- total + length(b)
     if (total > max_size) zmp_raise_fault(zmp_size_fault(max_size), call)
@@ -99,18 +143,34 @@ zmp_read_bounded <- function(file, max_size, call) {
 # zumsgpack_io_error rather than a wait without end.
 zmp_read_block <- function(con, n, call) {
   limit <- suppressWarnings(as.numeric(getOption("timeout", 60))[1L])
-  if (is.na(limit) || limit <= 0) limit <- 60
+  if (is.na(limit) || limit <= 0) {
+    limit <- 60
+  }
   started <- proc.time()[["elapsed"]]
   pause <- 0.001
   repeat {
-    b <- tryCatch(zmp_read_bin(con, n), error = function(e) zmp_abort("zumsgpack_io_error",
-      paste0("could not read input: ", conditionMessage(e)), call = call))
-    if (length(b) || !zmp_incomplete(con)) return(b)
+    b <- tryCatch(zmp_read_bin(con, n), error = function(e) {
+      zmp_abort(
+        "zumsgpack_io_error",
+        paste0("could not read input: ", conditionMessage(e)),
+        call = call
+      )
+    })
+    if (length(b) || !zmp_incomplete(con)) {
+      return(b)
+    }
     left <- limit - (proc.time()[["elapsed"]] - started)
     if (left <= 0) {
-      zmp_abort("zumsgpack_io_error", paste0("could not read input: nothing arrived on a ",
-        "non-blocking connection in getOption(\"timeout\") = ",
-        format(limit, scientific = FALSE, decimal.mark = "."), " s"), call = call)
+      zmp_abort(
+        "zumsgpack_io_error",
+        paste0(
+          "could not read input: nothing arrived on a ",
+          "non-blocking connection in getOption(\"timeout\") = ",
+          format(limit, scientific = FALSE, decimal.mark = "."),
+          " s"
+        ),
+        call = call
+      )
     }
     zmp_wait_input(con, min(pause, left))
     pause <- min(2 * pause, 0.05)
@@ -122,7 +182,10 @@ zmp_read_block <- function(con, n, call) {
 zmp_read_bin <- function(con, n) readBin(con, "raw", n = n)
 zmp_incomplete <- function(con) isIncomplete(con)
 zmp_wait_input <- function(con, seconds) {
-  if (inherits(con, "sockconn")) socketSelect(list(con), timeout = seconds)
-  else Sys.sleep(seconds)
+  if (inherits(con, "sockconn")) {
+    socketSelect(list(con), timeout = seconds)
+  } else {
+    Sys.sleep(seconds)
+  }
   invisible()
 }

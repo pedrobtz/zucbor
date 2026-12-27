@@ -57,7 +57,8 @@ closed the connection. On a non-blocking connection, which
 \code{\link[=socketConnection]{socketConnection()}} opens by default, a read returns the bytes that
 have arrived, and one that finds none waits for more, as for
 \code{\link[=msgpack_read]{msgpack_read()}}; each object then reaches \code{each} soon after its last
-byte arrives.
+byte arrives. A blocking connection's own \code{timeout}, expiring between
+two objects, ends the read as if the peer had closed it (#99).
 }
 \examples{
 path <- tempfile(fileext = ".msgpack")

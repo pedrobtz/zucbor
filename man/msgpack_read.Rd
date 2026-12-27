@@ -38,7 +38,9 @@ On a non-blocking connection, which \code{\link[=socketConnection]{socketConnect
 default, a read that finds no bytes yet is not the end of the input: it
 waits for more, and the input ends when the peer closes the connection.
 A peer silent for longer than \code{getOption("timeout")} seconds fails with
-\code{zumsgpack_io_error}.
+\code{zumsgpack_io_error}. On a blocking connection, R reports a read that
+its own \code{timeout} ends as the end of the input, and the readers cannot
+tell the two apart (#99).
 }
 \examples{
 path <- tempfile(fileext = ".msgpack")

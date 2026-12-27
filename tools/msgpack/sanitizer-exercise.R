@@ -115,8 +115,9 @@ for (x in seeds) {
   tryCatch(msgpack_annotate(x, sequence = TRUE), zumsgpack_error = function(e) NULL)
 }
 wide <- msgpack_encode(lapply(1:300, function(i) stats::setNames(list(i), paste0("k", i))))
-tryCatch(msgpack_decode(wide, data_frame = TRUE, max_cells = 1000), zumsgpack_error = function(e) NULL)
-msgpack_decode(wide, data_frame = TRUE)
+invisible(tryCatch(msgpack_decode(wide, data_frame = TRUE, max_cells = 1000),
+                   zumsgpack_error = function(e) NULL))
+invisible(msgpack_decode(wide, data_frame = TRUE))
 df <- data.frame(a = 1:3, b = c("x", NA, "z"), t = structure(c(0, 1.5, NA), class = c("POSIXct", "POSIXt")))
 df$l <- list(1:2, NULL, list(a = 1))
 for (i in 1:100) msgpack_decode(msgpack_encode(df), data_frame = TRUE)
@@ -168,5 +169,99 @@ for (k in 0:34) {
 }
 invisible(msgpack_encode(seq_len(200000)))
 invisible(msgpack_encode(lapply(seq_len(70000), function(i) i %% 7L)))
-cat(sprintf("==> %d checks, %d decodes and %d encodes over %d seeds; handlers, timestamps, streams, frames, annotations\n",
+
+# Stage 13 (tests review, #77): the paths the sections above leave out,
+# each result checked, so that this is an oracle and not only a crash
+# test. The readers by path and by connection through zu_open_input():
+# a file, gzip magic read as bytes, an empty file, a missing one, a
+# directory, an unopened and an open connection, an endless one held to
+# max_size; and msgpack_read_seq(each =) over every fault kind above, by
+# path, with an error in each.
+classed <- function(expr) tryCatch({ expr; "none" }, error = function(e) class(e)[1L])
+dir <- tempfile("zmp-ex")
+dir.create(dir)
+path <- file.path(dir, "one.msgpack")
+writeBin(as.raw(c(0x92, 0x01, 0xa1, 0x61)), path)
+stopifnot(identical(msgpack_read(path), list(1L, "a")),
+          identical(msgpack_read(file(path)), list(1L, "a")),
+          identical(msgpack_read_seq(path), list(list(1L, "a"))))
+gz <- file.path(dir, "gz.msgpack")
+writeBin(as.raw(c(0x1f, 0x8b, 0x08)), gz)
+gz_fault <- tryCatch(msgpack_read(gz), zumsgpack_error = identity)
+stopifnot(identical(gz_fault$status, "ZMP_ERR_TRAILING"), identical(gz_fault$offset, 1))
+empty <- file.path(dir, "empty.msgpack")
+invisible(file.create(empty))
+stopifnot(identical(classed(msgpack_read(empty)), "zumsgpack_parse_error"),
+          identical(msgpack_read_seq(empty), list()),
+          identical(msgpack_read_seq(empty, each = identity), 0),
+          identical(classed(msgpack_read(file.path(dir, "missing"))), "zumsgpack_io_error"),
+          identical(classed(msgpack_read_seq(file.path(dir, "missing"))), "zumsgpack_io_error"),
+          identical(classed(msgpack_read(dir)), "zumsgpack_invalid_argument"))
+for (i in 1:50) {
+  con <- rawConnection(rep(as.raw(0x01), 1e5))
+  stopifnot(identical(classed(msgpack_read(con, max_size = 1000)), "zumsgpack_size_limit"),
+            seek(con) == 1001)
+  close(con)
+}
+for (f in faults) {
+  p <- file.path(dir, "fault.msgpack")
+  writeBin(c(good, f[[1L]]), p)
+  got <- list()
+  e <- classed(do.call(msgpack_read_seq, c(list(p, each = function(v) got[[length(got) + 1L]] <<- v),
+                                            f[[2L]])))
+  stopifnot(startsWith(e, "zumsgpack_"), length(got) == 4L)
+}
+stopifnot(identical(classed(msgpack_read_seq(path, each = function(v) stop("no"))), "simpleError"),
+          identical(classed(msgpack_read_seq(path, max_size = 3, each = identity)),
+                    "zumsgpack_size_limit"))
+unlink(dir, recursive = TRUE)
+
+# Hand-built encoder objects: a msgpack_map and a msgpack_ext as their
+# constructors and the decoder make them, and as lists of the same shape.
+hand <- list(structure(list(keys = list(1L, "k"), values = list(TRUE, NULL)), class = "msgpack_map"),
+             structure(list(type = 5L, data = as.raw(1:3)), class = "msgpack_ext"),
+             msgpack_decode(as.raw(c(0x82, 0x01, 0xc3, 0xa1, 0x6b, 0xc0)), map_keys = "map"),
+             msgpack_decode(as.raw(c(0xc7, 0x03, 0x05, 0x01, 0x02, 0x03)), ext = "keep"))
+for (i in 1:100) {
+  stopifnot(identical(msgpack_encode(hand[[1L]]), msgpack_encode(hand[[3L]])),
+            identical(msgpack_encode(hand[[2L]]), msgpack_encode(hand[[4L]])))
+}
+
+# The interrupt unwinds: a time limit of a twentieth of the call's own time
+# fires at the next C interrupt check, in the check, the build, a data
+# frame's shape scan, the stream reader's build under R_tryCatchError(),
+# with handlers' values held, and in each loop of the encoder. Each must
+# stop with R's time-limit error and leave the package working.
+Sys.setenv(LANGUAGE = "en")
+stopped <- function(run) {
+  full <- system.time(run())[["elapsed"]]
+  msg <- tryCatch({
+    setTimeLimit(elapsed = full / 20, transient = TRUE)
+    run()
+    "finished"
+  }, error = conditionMessage, finally = setTimeLimit())
+  grepl("elapsed time limit", msg, fixed = TRUE)
+}
+big <- 1.5e6
+maps <- c(as.raw(c(0xdd, big %/% 2^24, (big %/% 2^16) %% 256, (big %/% 2^8) %% 256, big %% 256)),
+          rep(as.raw(0x80), big))
+handled <- c(maps[1:5], as.raw(c(0xd4, 0x05, 0x01)), maps[-(1:6)])
+frames <- c(rep(as.raw(c(0x91, 0x81, 0xa1, 0x61)), 127), maps)
+keys <- sprintf("k%07d", seq_len(3e5))
+interrupts <- list(
+  function() msgpack_decode(maps, max_items = Inf),
+  function() msgpack_decode(handled, max_items = Inf, ext_handlers = list("5" = function(d) 1L)),
+  function() msgpack_decode(frames, max_items = Inf, data_frame = TRUE),
+  function() {
+    con <- rawConnection(maps)
+    on.exit(close(con))
+    msgpack_read_seq(con, max_items = Inf, each = function(v) NULL)
+  },
+  function() msgpack_encode(stats::runif(3e6)),
+  function() msgpack_encode(rep(list(1L), 3e6)),
+  function() msgpack_encode(stats::setNames(rep(list(1L), length(keys)), rev(keys))))
+for (run in interrupts) stopifnot(stopped(run))
+stopifnot(length(msgpack_decode(maps, max_items = Inf)) == big)
+
+cat(sprintf("==> %d checks, %d decodes and %d encodes over %d seeds; handlers, timestamps, streams, frames, annotations, readers, interrupts\n",
             n, decoded, encoded, length(seeds)))

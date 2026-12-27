@@ -1,8 +1,11 @@
 ---
-title: "Decoding untrusted MessagePack"
+title: "Decode untrusted MessagePack"
+description: >
+  What the decoder checks before it builds anything, the limits that bound
+  what an input can cost, duplicate keys, and reading a stream from a peer.
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Decoding untrusted MessagePack}
+  %\VignetteIndexEntry{Decode untrusted MessagePack}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -13,7 +16,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 MessagePack usually arrives from somewhere you do not control: a network
 peer, a log shipper, a message queue. zumsgpack treats every input as
-hostile, and this vignette shows what that means in practice.
+hostile, and this vignette shows what that means in practice. It assumes
+you have done `vignette("zumsgpack")`.
 
 ```{r}
 library(zumsgpack)
@@ -123,3 +127,7 @@ whose bytes matter, such as one a signature covers:
 ```{r}
 msgpack_annotate(msgpack_encode(list(alg = -7L, kid = "11", ts = as.POSIXct(0, tz = "UTC"))))
 ```
+
+Every condition class and the fields it carries are listed in
+`?zumsgpack-conditions`, and what each value decodes to is in [How
+MessagePack maps to R](https://pedrobtz.github.io/zumsgpack/articles/mapping.html).

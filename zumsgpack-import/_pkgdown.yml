@@ -33,10 +33,15 @@ reference:
       - zumsgpack-package
 
 articles:
-  - title: Using zumsgpack
+  - title: Guides
     navbar: ~
     contents:
-      - articles/zumsgpack
-      - articles/usage
-      - articles/examples
       - untrusted
+      - articles/examples
+  - title: Concepts
+    contents:
+      - articles/mapping
+
+# The mapping article was articles/usage.html until 0.1.0's review.
+redirects:
+  - ["articles/usage.html", "articles/mapping.html"]

@@ -8,6 +8,22 @@
 \description{
 Encodes R values as 'MessagePack' (\url{https://msgpack.org}) and decodes 'MessagePack' into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. Timestamps convert to and from 'POSIXct', and extension types can be given meaning by user handlers.
 }
+\section{Scope}{
+
+zumsgpack reads and writes MessagePack as its current specification
+defines it, and leaves out:
+\itemize{
+\item a text notation: MessagePack has none, and zumsgpack does not invent
+one;
+\item the pre-2013 \code{raw} type, which meant text and bytes alike: every \code{str}
+is read as text and must be valid UTF-8, and bytes are \code{bin};
+\item a schema language;
+\item a canonical form: the specification defines none, so the rules under
+"Deterministic encoding" in \code{\link[=msgpack_encode]{msgpack_encode()}} are zumsgpack's own,
+and another decoder is not entitled to expect them.
+}
+}
+
 \seealso{
 Useful links:
 \itemize{

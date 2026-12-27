@@ -491,6 +491,17 @@ loopback socket: every reader gets every object. A blocking socket whose
 own timeout expires returns no bytes with `isIncomplete()` `FALSE`, which
 no reader can tell from the end of the input; that is base R's.)
 
+`msgpack_read_seq(each =)` passes an object on once the read that
+completes it returns. A read asks for 65,536 bytes, or for as many as are
+held of an object not yet complete if that is more. A blocking
+connection's read returns when that many have arrived or the input has
+ended, so an object can wait for the bytes after it, and a peer that
+waits for an answer is not served promptly; a non-blocking connection's
+read returns what has arrived, so there each object is passed on soon
+after its last byte. A block size argument, for prompt delivery on a
+blocking connection, is a later feature. (Recorded 2026-12-27, #64: the
+documentation said "as soon as its last byte has arrived" for both.)
+
 The readers check every option first, with the user's call, before they
 open the input: `msgpack_read(con, simplify = "x")` leaves `con` where it
 was. An argument in a reader's `...` that is none of `msgpack_decode()`'s

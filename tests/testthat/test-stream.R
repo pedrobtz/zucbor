@@ -145,6 +145,33 @@ test_that("every object before a fault reaches each, and the fault has its strea
   }
 })
 
+test_that("an object reaches each once the read that completes it returns (#64)", {
+  # Objects of 65,535, 65,536, 65,537 and 300,000 bytes on the wire. Each
+  # read asks for 65,536 bytes, or for as many as are held of an object not
+  # yet complete if that is more; a blocking connection's read returns when
+  # they have all arrived or the input has ended.
+  sizes <- c(65535, 65536, 65537, 3e5)
+  objects <- lapply(sizes, function(n) msgpack_encode(as.raw(seq_len(n - if (n - 3 <= 65535) 3 else 5) %% 256)))
+  expect_identical(lengths(objects), as.integer(sizes))
+  src <- rawConnection(unlist(objects))
+  on.exit(close(src))
+  asked <- integer()
+  local_mocked_bindings(zmp_read_bin = function(con, n) {
+    asked <<- c(asked, n)
+    readBin(src, "raw", n = n)
+  })
+  con <- rawConnection(raw())
+  on.exit(close(con), add = TRUE)
+  after <- integer()
+  n <- msgpack_read_seq(con, each = function(v) after <<- c(after, length(asked)))
+  expect_identical(n, 4)
+  # The first three complete in reads 1, 2 and 3; the fourth grows the
+  # request to 131,072 and 262,144 bytes and completes in read 7; read 8
+  # finds the end.
+  expect_identical(after, c(1L, 2L, 3L, 7L))
+  expect_identical(asked, as.integer(c(65536, 65536, 65536, 65536, 65536, 131072, 262144, 65536)))
+})
+
 test_that("a head claiming 4 GiB is refused at max_size, not read to the end", {
   con <- rawConnection(c(hex_raw("db ff ff ff ff"), as.raw(rep(0x61, 1e5))))
   on.exit(close(con))

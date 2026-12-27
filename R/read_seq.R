@@ -10,16 +10,29 @@
 #' per object.
 #'
 #' With `each`, a function of one argument, the input is read in blocks
-#' and each object is checked whole, decoded and passed to `each` as soon as
-#' its last byte has arrived; nothing accumulates, and the call returns the
-#' number of objects read. Memory is then bounded by the largest object,
-#' not the stream: `max_size` and `max_items` apply to each object on its
-#' own. An object is never decoded before all of it has been checked, so
-#' `each` never sees part of one. A malformed object stops the read with a
-#' classed condition whose `offset` is its position in the stream; the
-#' objects before it have already been passed on. The stream ending inside
-#' an object is `zumsgpack_parse_error` at that object's offset. An error
-#' raised by `each` itself propagates unchanged.
+#' and each object is checked whole, decoded and passed to `each`; nothing
+#' accumulates, and the call returns the number of objects read. Memory is
+#' then bounded by the largest object, not the stream: `max_size` and
+#' `max_items` apply to each object on its own. An object is never decoded
+#' before all of it has been checked, so `each` never sees part of one. A
+#' malformed object, or one R cannot hold, stops the read with a classed
+#' condition whose `offset` is its position in the stream, and an
+#' extension handler's error stops it too, each once every object before
+#' it has been passed on. The stream ending inside an object is
+#' `zumsgpack_parse_error` at that object's offset. An error raised by
+#' `each` itself propagates unchanged.
+#'
+#' An object reaches `each` once the read that completes it returns. Each
+#' read asks for 65,536 bytes, or for as many as are already held of an
+#' object not yet complete if that is more. On a blocking connection a
+#' read returns when that many bytes have arrived or the input has ended,
+#' so an object can wait for bytes sent after it: a peer that sends a
+#' request and waits for the answer waits until it has sent 64 KiB more or
+#' closed the connection. On a non-blocking connection, which
+#' [socketConnection()] opens by default, a read returns the bytes that
+#' have arrived, and one that finds none waits for more, as for
+#' [msgpack_read()]; each object then reaches `each` soon after its last
+#' byte arrives.
 #'
 #' @param file A file path, a URL, or a connection.
 #' @param ... Arguments passed on to [msgpack_decode_seq()]: `simplify`,

@@ -209,8 +209,10 @@ msgpack_read(path)
 
 `msgpack_read_seq()` reads objects written back to back. Without `each`
 it returns a list; with `each`, every object is checked whole, decoded and
-passed to your function as soon as it arrives, so memory is bounded by the
-largest object rather than the whole stream.
+passed to your function once the read that completes it returns, so memory
+is bounded by the largest object rather than the whole stream. Reads are
+of 64 KiB, so on a blocking connection an object can wait for the bytes
+after it; `?msgpack_read_seq` says when it is passed on.
 
 ```{r}
 writeBin(msgpack_encode_seq(lapply(1:5, function(i) list(seq = i, ok = i %% 2 == 1))), path)

@@ -79,6 +79,94 @@ spec_formats <- function() {
   out
 }
 
+# test-conformance.R
+
+# Python's msgpack's decoding of the encoder's golden fixtures, recorded by
+# tools/decode-golden.py: per file, the whole object (key "") and each of
+# its top-level entries, in helper-canon.R's text form (#83).
+golden_decodings <- function() {
+  utils::read.delim(test_path("fixtures", "encode-golden-python.tsv"), colClasses = "character",
+                    quote = "", encoding = "UTF-8", na.strings = character())
+}
+
+# The canonical text of what an R value encodes to, by design section 7.1,
+# written apart from the encoder and for the types the golden fixtures'
+# entries use, msgpack_map aside (NA: not written here). A vector of one
+# element is a scalar unless I() marks it; NA is nil; a whole double within
+# 64 bits is an integer; a factor is its labels; names make a map with its
+# keys sorted by their encoded bytes, head first, so shorter keys first; a
+# time is seconds and the fraction rounded to the nearest nanosecond,
+# carrying at 10^9 (#83).
+canon_r <- function(x) {
+  boxed <- inherits(x, "AsIs")
+  if (boxed) class(x) <- setdiff(class(x), "AsIs")
+  if (inherits(x, "msgpack_map")) return(NA_character_)
+  if (inherits(x, "msgpack_ext")) return(canon(x))
+  if (is.raw(x)) return(paste0("b:", canon_hex(x)))
+  if (is.list(x) && !is.object(x)) {
+    els <- vapply(x, canon_r, "")
+    if (anyNA(els)) return(NA_character_)
+    if (is.null(names(x))) return(paste0("[", paste(els, collapse = ","), "]"))
+    return(canon_r_map(names(x), els))
+  }
+  one <- if (is.factor(x)) {
+    function(i) canon_r_scalar(as.character(x)[i])
+  } else if (inherits(x, "msgpack_bigint")) {
+    function(i) {
+      s <- unclass(x)[i]
+      if (is.na(s)) "null" else if (abs(as.numeric(s)) <= 2^53) canon_double(as.numeric(s))
+      else paste0("i:", s)
+    }
+  } else if (inherits(x, "Date")) {
+    function(i) canon_r_time(unclass(x)[i] * 86400)
+  } else if (inherits(x, "POSIXct")) {
+    function(i) canon_r_time(unclass(x)[i])
+  } else {
+    function(i) canon_r_scalar(unclass(x)[i])
+  }
+  els <- vapply(seq_along(x), one, "")
+  if (!is.null(names(x))) return(canon_r_map(names(x), els))
+  if (length(x) == 1L && !boxed) els else paste0("[", paste(els, collapse = ","), "]")
+}
+
+# A map with string keys, in the order of their encoded bytes.
+canon_r_map <- function(keys, values) {
+  if (!length(keys)) return("{}")
+  o <- order(vapply(keys, encoded_str_hex, ""), method = "radix")
+  paste0("{", paste0(vapply(keys[o], canon_r_scalar, ""), "=", values[o], collapse = ","), "}")
+}
+
+# A string's MessagePack encoding as hex, from the specification's str heads.
+encoded_str_hex <- function(s) {
+  b <- charToRaw(enc2utf8(s))
+  n <- length(b)
+  head <- if (n < 32) as.raw(0xa0 + n) else if (n < 256) as.raw(c(0xd9, n))
+    else as.raw(c(0xda, n %/% 256, n %% 256))
+  canon_hex(c(head, b))
+}
+
+canon_r_scalar <- function(v) {
+  if (is.na(v) && !is.nan(v)) return("null")
+  if (is.logical(v)) return(if (v) "true" else "false")
+  if (is.character(v)) return(paste0("s:", canon_hex(charToRaw(enc2utf8(v)))))
+  if (is.nan(v)) return("n:7ff8000000000000")
+  if (is.finite(v) && v == round(v) && abs(v) > 2^53 && v >= -2^63 && v < 2^64) {
+    return(paste0("i:", sprintf("%.0f", v)))
+  }
+  canon_double(v)
+}
+
+canon_r_time <- function(t) {
+  if (is.na(t)) return("null")
+  sec <- floor(t)
+  ns <- round((t - sec) * 1e9)
+  if (ns == 1e9) {
+    sec <- sec + 1
+    ns <- 0
+  }
+  paste0("t:", sprintf("%.0f", sec), ":", sprintf("%.0f", ns))
+}
+
 # test-read.R
 
 # A connection whose reads are scripted, through the readers' primitives,

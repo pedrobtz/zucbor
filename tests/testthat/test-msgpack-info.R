@@ -6,12 +6,11 @@ test_that("the provider versions are reported as strings (#86)", {
   info <- zumsgpack_info()
   expect_match(info$zufast_version, "^[0-9]+\\.[0-9]+\\.[0-9]+$")
   expect_match(info$zubin_version, "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-  # At least the LinkingTo: minimums, and the versions compiled against are
-  # the ones installed, which a check always builds with.
+  # At least the LinkingTo: minimums. The headers' versions, not the
+  # installed packages': a LinkingTo: package need not be on the library
+  # path when the tests run, as under R CMD check.
   expect_gte(numeric_version(info$zufast_version), "0.1.0")
   expect_gte(numeric_version(info$zubin_version), "0.1.0")
-  expect_identical(info$zufast_version, as.character(utils::packageVersion("zufast")))
-  expect_identical(info$zubin_version, as.character(utils::packageVersion("zubin")))
 })
 
 test_that("the depth ceiling is zucbor's", {

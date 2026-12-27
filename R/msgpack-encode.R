@@ -25,7 +25,8 @@
 #' A length-one atomic vector is a single value, not an array, unless it is
 #' wrapped in [I()] or `auto_unbox = FALSE`. A matrix is a flat array in
 #' column-major order. A data frame is an array with one map per row, keyed
-#' by the column names; `NA` is `nil`, and row names are not written. An
+#' by the column names; `NA` is `nil`, and row names are not written,
+#' though they give the number of rows, which every column must match. An
 #' object whose class zumsgpack does not know goes through [as_msgpack()]
 #' first, so a method can say how to write it; without one it is written as
 #' its underlying type.
@@ -37,8 +38,10 @@
 #' These have no MessagePack form and raise `zumsgpack_unsupported_type`:
 #' complex numbers, functions, environments, external pointers, S4 objects
 #' (one that extends a basic type included) that no [as_msgpack()] method
-#' converts, `POSIXlt` (convert with [as.POSIXct()]) and a data frame
-#' column that is itself a matrix. Names that are partly
+#' converts, `POSIXlt` (convert with [as.POSIXct()]), and a data frame
+#' column that is itself a data frame, a matrix, `POSIXlt` or of a type
+#' with no row-by-row form, such as `NULL`, a function or a raw vector
+#' (a list column of data frames is fine). Names that are partly
 #' missing, `NA` or empty are `zumsgpack_invalid_argument`, and two keys
 #' that encode identically are `zumsgpack_duplicate_key`.
 #'

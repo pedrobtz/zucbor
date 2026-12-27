@@ -399,6 +399,17 @@ shape, swapped names included, is `zumsgpack_invalid_argument` before an
 element is read (2026-12-27, #60: the encoder read them by position, past
 the end of an empty one).
 
+A data frame's number of rows is its row names', and every column must
+have that many elements. A column that is itself a data frame (a tibble
+in a tibble, as `jsonlite::fromJSON()` gives nested records), a matrix,
+`POSIXlt`, a `msgpack_map` or `msgpack_ext`, or of a type with no
+row-by-row form (`NULL`, a function, raw, complex) is
+`zumsgpack_unsupported_type`; a list column of data frames is not, each
+cell being its own array of rows (2026-12-27, #52: the encoder read a
+nested frame's cell *i* as its column *i*, row 1 receiving column `a` of
+every row). Writing row *i* of a nested data frame as a map is a later
+feature.
+
 ### 7.2 Known lossy conversions
 
 `zucbor` §7.4's table minus the rows for `undefined`, bignums and typed

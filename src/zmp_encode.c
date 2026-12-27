@@ -646,35 +646,62 @@ void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
 
 /* ---- the parts later stages fill ------------------------------------------------- */
 
+/* A column the data frame encoder can write row by row: an atomic vector
+ * or a list, one element per row, and not something whose elements are
+ * not rows -- a matrix, a data frame, POSIXlt (a list of fields), a
+ * msgpack_map or msgpack_ext (#52). nr is the row names' count. */
+static void check_column(zmp_encoder *e, SEXP col, R_xlen_t nr)
+{
+    switch (TYPEOF(col)) {
+    case LGLSXP:
+    case INTSXP:
+    case REALSXP:
+    case STRSXP:
+    case VECSXP:
+        break;
+    default:
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "a data frame column of this type has no MessagePack form");
+    }
+    if (Rf_isS4(col))
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "S4 objects have no MessagePack form; give the class an as_msgpack() method");
+    if (Rf_getAttrib(col, R_DimSymbol) != R_NilValue)
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "a data frame column that is a matrix has no MessagePack form");
+    if (zmp_is_class(col, "data.frame"))
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "a data frame column that is a data frame has no MessagePack form");
+    if (zmp_is_class(col, "POSIXlt"))
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "a data frame column that is POSIXlt has no MessagePack form; use as.POSIXct()");
+    if (zmp_is_class(col, "msgpack_map") || zmp_is_class(col, "msgpack_ext"))
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "a data frame column that is a msgpack_map or msgpack_ext has no MessagePack form");
+    if (XLENGTH(col) != nr)
+        zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
+                        "a data frame column's length is not the frame's number of rows");
+}
+
 /* A data frame as an array of one map per row, each map's keys the column
  * names in the deterministic order, written once and reused for every row
  * (design section 7.1). NA is nil and the key stays; row names are not
- * written; a list column's cells are encoded as values. depth is the
- * array's level: rows are one below it and cells two. */
+ * written, but they give the number of rows, which a column's own length
+ * need not (#52); a list column's cells are encoded as values. depth is
+ * the array's level: rows are one below it and cells two. */
 void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
 {
     R_xlen_t nc = XLENGTH(x);
     SEXP names = PROTECT(Rf_getAttrib(x, R_NamesSymbol));
     if (nc && (TYPEOF(names) != STRSXP || !check_names(e, names, nc)))
         zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "a data frame's columns need names");
-    R_xlen_t nr = 0;
-    for (R_xlen_t j = 0; j < nc; j++) {
-        SEXP col = VECTOR_ELT(x, j);
-        if (Rf_getAttrib(col, R_DimSymbol) != R_NilValue)
-            zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
-                            "a data frame column that is a matrix has no MessagePack form");
-        if (j == 0)
-            nr = XLENGTH(col);
-        else if (XLENGTH(col) != nr)
-            zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, "a data frame's columns differ in length");
-    }
-    if (nc == 0) {
-        /* No columns: the row count is in the row names. */
-        SEXP rn = PROTECT(Rf_getAttrib(x, R_RowNamesSymbol));
-        nr = TYPEOF(rn) == INTSXP && XLENGTH(rn) == 2 && INTEGER(rn)[0] == NA_INTEGER
-             ? (R_xlen_t) abs(INTEGER(rn)[1]) : XLENGTH(rn);
-        UNPROTECT(1);
-    }
+    /* Rf_getAttrib() expands compact row names, c(NA, -n), to a compact
+     * 1:n without allocating n integers. */
+    SEXP rn = PROTECT(Rf_getAttrib(x, R_RowNamesSymbol));
+    R_xlen_t nr = Rf_xlength(rn);
+    UNPROTECT(1);
+    for (R_xlen_t j = 0; j < nc; j++)
+        check_column(e, VECTOR_ELT(x, j), nr);
     zmp_check_depth(e, depth);
     zmp_check_depth(e, depth + 1);
 

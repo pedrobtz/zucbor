@@ -68,7 +68,8 @@ objects give identical bytes in every session and on every platform.
 A length-one atomic vector is a single value, not an array, unless it is
 wrapped in \code{\link[=I]{I()}} or \code{auto_unbox = FALSE}. A matrix is a flat array in
 column-major order. A data frame is an array with one map per row, keyed
-by the column names; \code{NA} is \code{nil}, and row names are not written. An
+by the column names; \code{NA} is \code{nil}, and row names are not written,
+though they give the number of rows, which every column must match. An
 object whose class zumsgpack does not know goes through \code{\link[=as_msgpack]{as_msgpack()}}
 first, so a method can say how to write it; without one it is written as
 its underlying type.
@@ -80,8 +81,10 @@ from the integer a protocol expects. So \code{1L} and \code{1} encode identicall
 These have no MessagePack form and raise \code{zumsgpack_unsupported_type}:
 complex numbers, functions, environments, external pointers, S4 objects
 (one that extends a basic type included) that no \code{\link[=as_msgpack]{as_msgpack()}} method
-converts, \code{POSIXlt} (convert with \code{\link[=as.POSIXct]{as.POSIXct()}}) and a data frame
-column that is itself a matrix. Names that are partly
+converts, \code{POSIXlt} (convert with \code{\link[=as.POSIXct]{as.POSIXct()}}), and a data frame
+column that is itself a data frame, a matrix, \code{POSIXlt} or of a type
+with no row-by-row form, such as \code{NULL}, a function or a raw vector
+(a list column of data frames is fine). Names that are partly
 missing, \code{NA} or empty are \code{zumsgpack_invalid_argument}, and two keys
 that encode identically are \code{zumsgpack_duplicate_key}.
 }

@@ -36,7 +36,6 @@ articles:
   - title: Using zumsgpack
     navbar: ~
     contents:
-      - articles/zumsgpack
       - articles/usage
       - articles/examples
       - untrusted

@@ -5,3 +5,5 @@ fuzz/artifacts
 fuzz/*.dSYM
 fuzz/seeds
 fuzz/build
+inst/doc
+vignettes/*.html

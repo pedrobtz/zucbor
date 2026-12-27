@@ -60,7 +60,19 @@ static void add_line(zmp_lines *l, size_t offset, const uint8_t *bytes, size_t n
         R_CheckUserInterrupt();
 }
 
-/* A str's first bytes, quoted, cut at a character boundary. */
+/* Whether a code point is one the preview escapes beyond C0 and DEL: the
+ * C1 controls, and the bidirectional controls, which can reorder or hide
+ * what a terminal prints after them (#91). */
+static int escaped_code_point(uint32_t cp)
+{
+    return (cp >= 0x80 && cp <= 0x9f) || cp == 0x061c || cp == 0x200e || cp == 0x200f ||
+           (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069);
+}
+
+/* A str's first bytes, quoted, cut at a character boundary. The input has
+ * passed the check, so it is valid UTF-8 and every character before the
+ * cut is whole. Quotes and backslashes are escaped with a backslash, C0
+ * controls and DEL as \xHH, and escaped_code_point()'s as \u{HHHH}. */
 static void preview(char *out, size_t cap, const uint8_t *p, uint32_t n)
 {
     size_t k = 0, take = n < ZMP_PREVIEW ? n : ZMP_PREVIEW;
@@ -68,13 +80,26 @@ static void preview(char *out, size_t cap, const uint8_t *p, uint32_t n)
     while (take < n && take > 0 && (p[take] & 0xc0) == 0x80)
         take--;
     out[k++] = '"';
-    for (size_t i = 0; i < take && k + 8 < cap; i++) {
+    for (size_t i = 0; i < take && k + 10 < cap; i++) {
         uint8_t c = p[i];
+        uint32_t cp = 0;
+        size_t len = 1;
+        if (c >= 0xc2 && c <= 0xdf && i + 1 < take) {
+            cp = ((uint32_t) (c & 0x1f) << 6) | (p[i + 1] & 0x3f);
+            len = 2;
+        } else if (c >= 0xe0 && c <= 0xef && i + 2 < take) {
+            cp = ((uint32_t) (c & 0x0f) << 12) | ((uint32_t) (p[i + 1] & 0x3f) << 6) |
+                 (p[i + 2] & 0x3f);
+            len = 3;
+        }
         if (c == '"' || c == '\\') {
             out[k++] = '\\';
             out[k++] = (char) c;
         } else if (c < 0x20 || c == 0x7f) {
             k += (size_t) snprintf(out + k, cap - k, "\\x%02x", c);
+        } else if (len > 1 && escaped_code_point(cp)) {
+            k += (size_t) snprintf(out + k, cap - k, "\\u{%04x}", (unsigned) cp);
+            i += len - 1;
         } else {
             out[k++] = (char) c;
         }

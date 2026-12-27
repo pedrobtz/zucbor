@@ -41,8 +41,12 @@ its bytes in hex and what it is (\code{fixmap(2)}, \verb{fixstr(1) "a"},
 \verb{uint 16 300}, \verb{fixext 4 type -1, timestamp 32: 1514862245 s}),
 indented by depth. The payload of a \code{str}, \code{bin} or ext follows its head
 in rows of 16 bytes, so every byte of the input appears in the hex column
-exactly once; previews stop at 32 bytes. For reviewing a message byte by
-byte, such as one whose signature covers its bytes.
+exactly once. A \code{str}'s preview stops at 32 bytes, at the start of a
+character, and escapes what a terminal would act on rather than show:
+\verb{"} and \verb{\\} with a backslash, C0 controls and DEL as \verb{\\xHH}, and C1
+controls (U+0080 to U+009F) and the bidirectional controls, which can
+reorder the text after them, as \verb{\\u\{HHHH\}}. For reviewing a message
+byte by byte, such as one whose signature covers its bytes.
 }
 \details{
 The input is checked first, exactly as \code{\link[=msgpack_validate]{msgpack_validate()}} checks it,

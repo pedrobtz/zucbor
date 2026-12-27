@@ -62,6 +62,50 @@ test_that("the cell budget refuses a quadratic input before allocating", {
                class = "zumsgpack_invalid_argument")
 })
 
+test_that("max_cells is straddled on every decode route, at a nested frame's offset (#80)", {
+  # n rows that share no keys, an n by n frame, as the second element of an
+  # array; the sequences put a nil before it.
+  n <- 20L
+  keys <- sprintf("k%02d", seq_len(n))
+  frame <- msgpack_encode(lapply(keys, function(k) stats::setNames(list(1L), k)))
+  one <- c(hex_raw("92 01"), frame)
+  seq <- c(hex_raw("c0"), one)
+  want <- stats::setNames(lapply(seq_len(n), function(i) replace(rep(NA_integer_, n), i, 1L)), keys)
+  want <- structure(want, class = "data.frame", row.names = c(NA, -n))
+  one_path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(one, one_path)
+  seq_path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(seq, seq_path)
+  routes <- list(
+    decode = list(function(...) msgpack_decode(one, data_frame = TRUE, ...), 2),
+    decode_seq = list(function(...) msgpack_decode_seq(seq, data_frame = TRUE, ...)[[2L]], 3),
+    decode_prefix = list(function(...) {
+      msgpack_decode_prefix(c(one, hex_raw("c1")), data_frame = TRUE, ...)$value
+    }, 2),
+    read = list(function(...) msgpack_read(one_path, data_frame = TRUE, ...), 2),
+    read_seq = list(function(...) msgpack_read_seq(seq_path, data_frame = TRUE, ...)[[2L]], 3),
+    each = list(function(...) {
+      got <- list()
+      # [<- with list(v), since [[<- would drop the nil.
+      msgpack_read_seq(seq_path, data_frame = TRUE, ...,
+                       each = function(v) got[length(got) + 1L] <<- list(v))
+      expect_identical(got[[1L]], NULL)
+      got[[2L]]
+    }, 3)
+  )
+  for (r in names(routes)) {
+    decode <- routes[[r]][[1L]]
+    e <- tryCatch(decode(max_cells = n * n - 1), error = identity)
+    expect_s3_class(e, "zumsgpack_cell_limit")
+    expect_identical(e$offset, routes[[r]][[2L]], info = r)
+    expect_identical(e$limit_value, as.numeric(n * n - 1), info = r)
+    for (limit in n * n + 0:1) {
+      expect_identical(decode(max_cells = limit), list(1L, want), info = paste(r, limit))
+    }
+    expect_error(decode(max_cells = 0), class = "zumsgpack_invalid_argument")
+  }
+})
+
 test_that("a data frame encodes as an array of maps, one per row", {
   df <- data.frame(n = c(2L, NA), s = c("a", "b"))
   expect_msgpack(df, "92 82 a1 6e 02 a1 73 a1 61 82 a1 6e c0 a1 73 a1 62")

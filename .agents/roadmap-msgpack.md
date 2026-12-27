@@ -40,7 +40,7 @@ with one sub-issue per stage.
 | 10 | [Assurance](#stage-10--assurance--s) | quick | [#29](https://github.com/pedrobtz/zumsgpack/issues/29) | [#48](https://github.com/pedrobtz/zumsgpack/pull/48) | 2026-12-26 |
 | 11 | [Full CI](#stage-11--full-ci--s) | full | [#30](https://github.com/pedrobtz/zumsgpack/issues/30) | [#49](https://github.com/pedrobtz/zumsgpack/pull/49) | 2026-12-26 |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness--s) | full | [#31](https://github.com/pedrobtz/zumsgpack/issues/31) | [#50](https://github.com/pedrobtz/zumsgpack/pull/50) | 2026-12-26 |
-| 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | | |
+| 13 | [Review](#stage-13--review--m) | full | [#32](https://github.com/pedrobtz/zumsgpack/issues/32) | [#100](https://github.com/pedrobtz/zumsgpack/pull/100), [#101](https://github.com/pedrobtz/zumsgpack/pull/101), [#102](https://github.com/pedrobtz/zumsgpack/pull/102) | 2026-12-27 |
 <!-- markdownlint-enable MD013 -->
 
 ## Sequencing principles
@@ -1338,6 +1338,54 @@ README.
 
 **Design.** —
 
+**What actually happened**
+
+- **The critical review** of 33552ec ran its four passes; the behaviour
+  pass was three `pkg-bug-hunt` hunters on Fable, one after another,
+  stopped when the third added no new root cause. Its report is
+  `.agents/reviews/2026-12-27-bug-hunt.md` (#98). Every trigger was re-run
+  on a fresh install before filing: 47 issues, #51 to #97, 9 blocking,
+  22 required, 14 suggestions and 2 questions. The blocking and required
+  ones, with #46, became the 32 sub-issues of #32.
+- **The encoder was the soft side.** Data frame columns, factor NA
+  levels, untranslatable strings, fractional Dates and `msgpack_bigint`
+  lost through `as.list()` all wrote wrong bytes with no error; five
+  findings were family 3 (a guard at one site, missing at its siblings).
+- **#46 took zucbor #102's approach**: the stream build runs under
+  `R_tryCatchError()`, so the objects before a fault reach `each` and the
+  fault carries its stream offset (#51).
+- **The fixes went in one pull request (#100)**, built by four units in
+  parallel (decode and readers; encoder; R layer and classes; tests and
+  CI), each test seen red first. The decisions, each dated in
+  `design.md`: wait on a non-blocking connection rather than refuse it
+  (#63); a misspelt reader option is `zumsgpack_invalid_argument` (#70);
+  latin1 through the package's own CP1252 table (#55); exact
+  `msgpack_bigint` comparison (#67); fault wording by direction (#71).
+- **Two suspected defects were not**: a factor with double storage cannot
+  be built at R level (`structure()` coerces it to integer, `class<-`
+  refuses it), and `msgpack_ext()` takes an `integer64` type through
+  `as.integer()`, which bit64 dispatches to its value.
+- **Found while fixing**: a blocking socket's own timeout reads as the end
+  of the input (#99, base R's; documented and deferred), and one
+  `msgpack_ext` given as `msgpack_map()`'s keys was taken apart into two
+  keys (#95, fixed).
+- **`pkg-docs`** (#101): `README.Rmd` with the r-universe install line,
+  Get started moved to the shipped, evaluated `vignettes/zumsgpack.Rmd`,
+  the usage article reshaped into "How MessagePack maps to R", and the
+  scope moved to `?zumsgpack`. Both fresh readers answered from the pages
+  alone after the fixes their answers asked for.
+- **`pkg-cran-review`** found the Title and Description quoting a format
+  (`'MessagePack'`) and an R class (`'POSIXct'`), the specification linked
+  without its author and year, `cran-comments.md` missing the noSuggests
+  and noLD legs, and an example writing to the global environment with
+  `<<-`. All fixed in the last pull request.
+- **Deviation**: the last pull request closes #32, as the coordinator
+  asked, rather than the review skills after the merge. `pkg-cran-review`
+  was clean on that pull request's head, and the full set was dispatched
+  on its merge commit.
+- The findings left past 0.1.0 are in the table below, each with its
+  issue.
+
 ---
 
 ## Deferred past 0.1.0, with the reason
@@ -1362,7 +1410,7 @@ README.
 | `length()` of a `msgpack_map` as base R's functions expect (#95) | It counts entries, as `print()` does; `rev()`, `lengths()` and `for` over a map, and the flattened printing of map and ext cells in a data frame, are not documented uses | A method set for maps, with the first consumer |
 | C clean-ups with no behaviour change (#95) | `zmp_build_ext()`'s unused `at`, the compact row-names branch, duplicate-key details no message shows, implementation-defined narrowing in `zmp_head.h` (two's complement on every supported compiler) and no `R_CheckStack()` (recursion is capped at 1,023 levels): each edit touches PROTECT-sensitive code for nothing a user sees | The next change to those functions |
 | Telling a blocking socket's timeout from the end of the input (#99) | R reports both as a read of no bytes with `isIncomplete()` `FALSE`; the readers say so, and a non-blocking connection, `socketConnection()`'s default, is read correctly since #63 | A way in base R to tell the two apart |
-| One reader for `msgpack_read()` and `msgpack_read_seq()` (#97) | The open-and-read code and the option checks are kept twice, each copy tested; an interrupt between `open()` and `on.exit()` can leak a connection | The next change to either reader |
+| One reader for `msgpack_read()` and `msgpack_read_seq()` (#97) | The `zu_open_input()` call and its two closures are kept twice, each copy tested (the options are checked once, by `zmp_read_options()`); an interrupt between `open()` and `on.exit()` can leak a connection | The next change to either reader |
 | `tools/check-no-network` reading URLs, not call names (#96) | A URL in a reader's argument passes it; telling one apart needs a parser, not a grep | A test that reaches the network |
 | Four wall-clock assertions (#96) | Each has ten times its CI duration as headroom | One of them failing on a slow runner |
 | Floors on gctorture's test count and mutation's mutant count (#89, #96) | r-actions' `gctorture.yml` and `mutation.yml` have no such input; a run with no tests or no mutants only warns | Those inputs in r-actions |

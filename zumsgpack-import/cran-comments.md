@@ -16,6 +16,7 @@ GitHub Actions, `R CMD check --as-cran`:
 * Windows, R release and R-devel
 * Ubuntu, R release and oldrel-1
 * R-devel containers: ubuntu-gcc16, ubuntu-clang and clang23
+* noSuggests (Suggests not installed) and noLD (no long doubles)
 
 Native-code checks, also on GitHub Actions:
 
@@ -36,3 +37,8 @@ zubin 0.1.0).
 
 No code is vendored. The shared object exports `R_init_zumsgpack` only and
 references no console-output or process-exit symbols.
+
+## Method references
+
+The package implements the MessagePack specification, cited in the
+Description by its author and year with its URL; it has no DOI.

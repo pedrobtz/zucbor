@@ -21,7 +21,7 @@ length.}
 
 \item{data}{A raw vector.}
 
-\item{x}{Decimal strings or whole numbers.}
+\item{x}{Decimal strings, whole numbers, or a bit64 \code{integer64}.}
 }
 \value{
 An object of class \code{msgpack_map}, \code{msgpack_ext} or
@@ -44,9 +44,27 @@ nanoseconds below 10^9 in the two layouts that carry them. The other
 negative types are reserved by the specification.
 \item \code{msgpack_bigint()} is an integer outside what a double holds exactly,
 stored as canonical decimal text. It accepts decimal strings, or whole
-numbers within 2^53. MessagePack holds integers from -2^63 to 2^64 - 1,
-and the encoder refuses one outside that range.
+numbers within 2^53, or a bit64 \code{integer64}, by its digits. An empty
+input gives an empty \code{msgpack_bigint}. MessagePack holds integers from
+-2^63 to 2^64 - 1, and the encoder refuses one outside that range.
 }
+
+A \code{msgpack_bigint} keeps its class through \code{[}, \code{[[}, \code{as.list()},
+\code{rep()}, and \code{c()} when its first argument is one, so its elements stay
+integers wherever they go: \verb{msgpack_map(<msgpack_bigint>, values)} writes
+integer keys. \code{c()} takes other \code{msgpack_bigint}s, whole numbers within
+2^53, decimal strings and \code{NULL}, and refuses anything else as
+\code{zumsgpack_invalid_argument}.
+
+Comparison is exact: \code{==}, \code{!=}, \code{<}, \code{<=}, \code{>}, \code{>=}, and through them
+\code{sort()}, \code{order()}, \code{rank()}, \code{min()}, \code{max()} and \code{range()}, compare
+values by sign, number of digits and then digits, never as text (where
+\code{"9"} sorts after \code{"10"}) nor as doubles (which tie beyond 2^53). The
+other side of a comparison is converted as \code{msgpack_bigint()} converts
+it. Arithmetic, \code{sum()}, \code{prod()} and the \code{Math} functions such as
+\code{abs()} are \code{zumsgpack_invalid_argument}, since a double does not hold
+every value: convert with \code{as.double()} first, accepting its rounding
+beyond 2^53.
 }
 \examples{
 msgpack_map(list(1L, 3L), list(-7L, "ES256"))

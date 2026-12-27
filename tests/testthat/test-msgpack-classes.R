@@ -46,3 +46,106 @@ test_that("msgpack_bigint() keeps canonical decimal text", {
     expect_error(msgpack_bigint(bad), class = "zumsgpack_invalid_argument")
   expect_output(print(b), "<msgpack_bigint\\[3\\]>")
 })
+
+test_that("msgpack_bigint keeps its class through as.list(), [[, c() and rep() (#58)", {
+  b <- msgpack_bigint(c("18446744073709551615", "1"))
+  one <- msgpack_bigint("18446744073709551615")
+  expect_identical(b[[1]], one)
+  expect_identical(as.list(b), list(one, msgpack_bigint("1")))
+  expect_identical(c(b, b), msgpack_bigint(rep(c("18446744073709551615", "1"), 2)))
+  expect_identical(rep(b, 2), c(b, b))
+  expect_identical(rep(b, each = 2), b[c(1, 1, 2, 2)])
+  expect_identical(rep_len(b, 3), b[c(1, 2, 1)])
+  # Whole numbers and decimal text join a bigint; NULL is dropped.
+  expect_identical(c(b, 7L, -2, "-9223372036854775808", NA, NULL),
+                   msgpack_bigint(c("18446744073709551615", "1", "7", "-2",
+                                    "-9223372036854775808", NA)))
+  for (bad in list(1.5, "01", TRUE, list(1), 2^53 + 2)) {
+    e <- expect_error(c(b, bad), class = "zumsgpack_invalid_argument")
+    expect_identical(e$arg, "...")
+  }
+  # Each keeps writing integers: uint 64 and fixint 1, never str.
+  expect_msgpack(b[[1]], "cf ff ff ff ff ff ff ff ff")
+  expect_msgpack(c(b, b), "94 cf ff ff ff ff ff ff ff ff 01 cf ff ff ff ff ff ff ff ff 01")
+  expect_msgpack(rep(b, 2), "94 cf ff ff ff ff ff ff ff ff 01 cf ff ff ff ff ff ff ff ff 01")
+  expect_msgpack(as.list(b), "92 cf ff ff ff ff ff ff ff ff 01")
+  wide <- msgpack_decode(hex_raw("cf ff ff ff ff ff ff ff ff"))
+  expect_msgpack(c(wide, msgpack_decode(hex_raw("01"))), "92 cf ff ff ff ff ff ff ff ff 01")
+})
+
+test_that("msgpack_map() of a msgpack_bigint vector writes integer keys (#58)", {
+  b <- msgpack_bigint(c("18446744073709551615", "1"))
+  want <- "82 01 a1 62 cf ff ff ff ff ff ff ff ff a1 61"
+  expect_msgpack(msgpack_map(b, list("a", "b")), want)
+  expect_msgpack(msgpack_map(list(b[1], b[2]), list("a", "b")), want)
+  expect_identical(msgpack_encode(msgpack_map(list("a", "b"), b)),
+                   msgpack_encode(msgpack_map(list("a", "b"), list(b[1], b[2]))))
+  expect_msgpack(msgpack_map(list("a"), b[1]), "81 a1 61 cf ff ff ff ff ff ff ff ff")
+})
+
+test_that("msgpack_bigint() reads an integer64 by its digits, not its bits (#66)", {
+  # bit64's integer64 is a double holding the integer's bits; its
+  # as.character() method gives the digits. Mocked, so no dependency.
+  i64 <- structure(c(4.4e-309, NA, -0.5), class = "integer64")
+  local_mocked_s3_method("as.character", "integer64",
+                         function(x, ...) c("9007199254740993", NA, "-7"))
+  expect_identical(msgpack_bigint(i64), msgpack_bigint(c("9007199254740993", NA, "-7")))
+  expect_msgpack(msgpack_bigint(i64)[1], "cf 00 20 00 00 00 00 00 01")
+  expect_msgpack(msgpack_bigint(i64)[3], "f9")
+})
+
+test_that("msgpack_bigint() of an empty vector is an empty msgpack_bigint (#67)", {
+  empty <- msgpack_bigint(character(0))
+  expect_identical(msgpack_bigint(integer(0)), empty)
+  expect_identical(msgpack_bigint(numeric(0)), empty)
+  expect_length(empty, 0L)
+  expect_identical(msgpack_bigint(c(NA, 3)), msgpack_bigint(c(NA, "3")))
+})
+
+test_that("msgpack_bigint compares exactly, by value, not by text (#67)", {
+  b <- msgpack_bigint(c("9", "10", "-5", "-10", "0", "18446744073709551615", NA))
+  ten <- msgpack_bigint("10")
+  expect_identical(b < ten, c(TRUE, FALSE, TRUE, TRUE, TRUE, FALSE, NA))
+  expect_identical(b <= ten, c(TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, NA))
+  expect_identical(b > ten, c(FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, NA))
+  expect_identical(b >= ten, c(FALSE, TRUE, FALSE, FALSE, FALSE, TRUE, NA))
+  expect_identical(b == ten, c(FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, NA))
+  expect_identical(b != ten, c(TRUE, FALSE, TRUE, TRUE, TRUE, TRUE, NA))
+  # Signs and lengths: -10 < -9 < -5 < 0 < 9 < 10 < 2^64 - 1.
+  expect_identical(msgpack_bigint("-10") < msgpack_bigint("-9"), TRUE)
+  expect_identical(msgpack_bigint("-5") < msgpack_bigint("-10"), FALSE)
+  expect_identical(msgpack_bigint("-1") < msgpack_bigint("0"), TRUE)
+  expect_identical(msgpack_bigint("18446744073709551615") > msgpack_bigint("18446744073709551614"), TRUE)
+  expect_identical(msgpack_bigint("-9223372036854775808") < msgpack_bigint("-9223372036854775807"), TRUE)
+  # Beyond 2^53, where doubles would tie.
+  expect_identical(msgpack_bigint("9007199254740993") == msgpack_bigint("9007199254740992"), FALSE)
+  expect_identical(msgpack_bigint("9007199254740993") > msgpack_bigint("9007199254740992"), TRUE)
+  # The other side may be a whole number or decimal text, recycled.
+  expect_identical(b == 10, b == ten)
+  expect_identical(10L > b, b < ten)
+  expect_identical(b == "10", b == ten)
+  for (bad in list(1.5, "1.0", TRUE, 2^60)) {
+    expect_error(b == bad, class = "zumsgpack_invalid_argument")
+  }
+})
+
+test_that("msgpack_bigint sorts exactly, and refuses arithmetic (#67)", {
+  b <- msgpack_bigint(c("9", "10", "-5", "18446744073709551615", "-10", "9", NA))
+  expect_identical(sort(b), msgpack_bigint(c("-10", "-5", "9", "9", "10", "18446744073709551615")))
+  expect_identical(sort(b, decreasing = TRUE), rev(sort(b)))
+  expect_identical(order(b), c(5L, 3L, 1L, 6L, 2L, 4L, 7L))
+  expect_identical(xtfrm(b), c(3L, 4L, 2L, 5L, 1L, 3L, NA))
+  expect_identical(range(b, na.rm = TRUE), msgpack_bigint(c("-10", "18446744073709551615")))
+  expect_identical(min(b, na.rm = TRUE), msgpack_bigint("-10"))
+  expect_identical(max(b[1:2]), msgpack_bigint("10"))
+  expect_identical(max(b), msgpack_bigint(NA_character_))
+  expect_identical(rank(b[1:3]), c(2, 3, 1))
+  calls <- alist(b + 1, b - b, -b, b * 2, b / 2, b^2, b %% 2, b %/% 2, !b, b & TRUE,
+                 sum(b), prod(b), abs(b), round(b), cumsum(b), any(b))
+  for (cl in calls) {
+    e <- expect_error(eval(cl), class = "zumsgpack_invalid_argument", info = deparse(cl))
+    expect_match(conditionMessage(e), "as.double()", fixed = TRUE, info = deparse(cl))
+  }
+  # as.double() is the documented way out, rounding beyond 2^53.
+  expect_identical(as.double(b[1:3]) + 1, c(10, 11, -4))
+})

@@ -198,6 +198,22 @@ Twelve functions and a generic, the `zucbor` surface minus
 beyond nil and the booleans) and with `cbor_tag()` replaced by
 `msgpack_ext()`.
 
+A `msgpack_bigint` is canonical decimal text with a class. The methods
+that split and join vectors keep it: `[`, `[[`, `as.list()`, `rep()` and
+`c()` (first argument a `msgpack_bigint`; the rest whole numbers,
+decimal text or `NULL`, anything else refused), so
+`msgpack_map(<msgpack_bigint>, values)` writes integer keys (2026-12-27,
+#58: `as.list()` had left plain character, written as `str`).
+Comparisons, and `sort()`, `range()` and the rest through `xtfrm()`, are
+exact, by sign, then length, then digits, by radix ordering, which is
+bytewise in every locale; arithmetic and the `Math` and other `Summary`
+functions are `zumsgpack_invalid_argument`, naming `as.double()`
+(2026-12-27, #67: exact comparison costs one radix sort, so it is offered
+rather than refused, while exact arithmetic would be a bignum library).
+A bit64 `integer64` is read through its `as.character()`, with no
+dependency on bit64 (2026-12-27, #66: its storage is a double holding the
+integer's bits).
+
 ### Decode arguments
 
 ```r

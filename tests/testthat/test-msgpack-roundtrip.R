@@ -1,4 +1,4 @@
-test_that("every suite encoding in section 8 form is a fixed point", {
+test_that("every suite encoding in section 8 form is a fixed point (#86)", {
   # For each case, the encoding of the decoded value is one of the case's
   # listed encodings, and decoding that again gives the same value. Floats
   # are the exception the design states: a float 32 input re-encodes as
@@ -7,17 +7,25 @@ test_that("every suite encoding in section 8 form is a fixed point", {
   s <- s[s$type != "timestamp", ]                # test-timestamp.R
   cases <- split(s, paste(s$group, s$case))
   missing <- character()
+  skipped <- character()
+  checked <- 0L
   for (cs in cases) {
     first <- hex_raw(cs$hex[1])
     v <- msgpack_decode(first)
     e <- raw_hex(msgpack_encode(v))
     if (!e %in% vapply(cs$hex, function(h) raw_hex(hex_raw(h)), "")) {
-      if (!cs$type[1] %in% c("number", "bignum")) missing <- c(missing, cs$hex[1])
+      if (cs$type[1] %in% c("number", "bignum")) skipped <- c(skipped, cs$hex[1])
+      else missing <- c(missing, cs$hex[1])
       next
     }
     expect_identical(msgpack_encode(msgpack_decode(hex_raw(e))), hex_raw(e))
+    checked <- checked + 1L
   }
   expect_identical(missing, character())
+  # Every case of the pinned suite is a fixed point: none is skipped (#86).
+  expect_identical(skipped, character())
+  expect_identical(checked, length(cases))
+  expect_identical(length(cases), 66L)
 })
 
 test_that("encoding then decoding gives the value back", {

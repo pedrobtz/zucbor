@@ -161,20 +161,28 @@ test_that("#35: max_size is straddled on every path that reads an input", {
     path <- withr::local_tempfile(fileext = ".msgpack")
     writeBin(x, path)
     paths <- list(
-      decode = function() msgpack_decode(x, max_size = limit),
-      decode_seq = function() msgpack_decode_seq(x, max_size = limit),
-      decode_prefix = function() msgpack_decode_prefix(x, max_size = limit),
-      validate = function() msgpack_validate(x, max_size = limit, error = TRUE),
-      annotate = function() msgpack_annotate(x, max_size = limit),
-      read = function() msgpack_read(path, max_size = limit),
-      read_seq = function() msgpack_read_seq(path, max_size = limit),
-      read_seq_each = function() msgpack_read_seq(path, max_size = limit, each = identity)
+      decode = function(lim) msgpack_decode(x, max_size = lim),
+      decode_seq = function(lim) msgpack_decode_seq(x, max_size = lim),
+      decode_prefix = function(lim) msgpack_decode_prefix(x, max_size = lim),
+      validate = function(lim) msgpack_validate(x, max_size = lim, error = TRUE),
+      annotate = function(lim) msgpack_annotate(x, max_size = lim),
+      read = function(lim) msgpack_read(path, max_size = lim),
+      read_seq = function(lim) msgpack_read_seq(path, max_size = lim),
+      read_seq_each = function(lim) msgpack_read_seq(path, max_size = lim, each = identity)
     )
+    # Without the limit, each path gives its known answer (#86).
+    payload <- as.raw(seq_len(size - 2L))
+    expect_identical(paths$decode(Inf), payload)
+    expect_identical(paths$decode_seq(Inf), list(payload))
+    expect_identical(paths$decode_prefix(Inf), list(value = payload, consumed = size))
+    expect_identical(paths$read(Inf), payload)
+    expect_identical(paths$read_seq_each(Inf), 1)
     for (p in names(paths)) {
       info <- sprintf("%s, an input of %d bytes, max_size %d", p, size, limit)
-      res <- tryCatch(paths[[p]](), error = identity)
+      res <- tryCatch(paths[[p]](limit), error = identity)
       if (size <= limit) {
-        expect_false(inherits(res, "error"), info = info)
+        # At and below the limit, the answer is the one without it (#86).
+        expect_identical(res, paths[[p]](Inf), info = info)
       } else {
         expect_s3_class(res, "zumsgpack_size_limit")
         expect_identical(res$limit, "max_size", info = info)

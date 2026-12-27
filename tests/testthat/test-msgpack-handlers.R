@@ -45,9 +45,9 @@ test_that("a handler that decodes again sees its own limits", {
                    list(1L, list(2L, I(3L))))
 })
 
-test_that("a handler that returns something huge is fine", {
+test_that("a handler that returns something huge is fine (#86)", {
   h <- list("5" = function(data) seq_len(1e6))
-  expect_length(dec("91 d4 05 00", ext_handlers = h)[[1]], 1e6)
+  expect_identical(dec("91 d4 05 00", ext_handlers = h), list(seq_len(1e6)))
 })
 
 test_that("ext_handlers is checked", {

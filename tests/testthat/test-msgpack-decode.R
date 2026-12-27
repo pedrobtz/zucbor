@@ -273,16 +273,26 @@ test_that("every suite case decodes to its value, in every encoding", {
   expect_gt(length(got), 200L)
 })
 
-test_that("integer types follow the head, not the suite's JSON", {
+test_that("integer types follow the head, not the suite's JSON (#86)", {
   # A float form of a whole number is still a double, an integer form an
   # integer: the head decides the kind (design section 6.2).
+  # An integer form is an integer when R's integer holds it (-2^31 is
+  # NA_integer_, so not), and a double beyond that up to 2^53 (#86).
   s <- suite()
   num <- s[s$type == "number", ]
+  checked <- 0L
   for (i in seq_len(nrow(num))) {
     b <- hex_raw(num$hex[i])
     v <- msgpack_decode(b)
-    if (b[1] %in% as.raw(c(0xca, 0xcb))) expect_type(v, "double")
+    n <- as.double(eval(str2lang(num$value[i])))
+    float <- b[1] %in% as.raw(c(0xca, 0xcb))
+    want <- if (float || abs(n) > .Machine$integer.max) "double" else "integer"
+    expect_type(v, want)
+    if (!float) expect_identical(as.double(v), n, info = num$hex[i])
+    checked <- checked + 1L
   }
+  expect_identical(checked, nrow(num))
+  expect_gt(checked, 100L)
 })
 
 test_that("arguments are checked", {

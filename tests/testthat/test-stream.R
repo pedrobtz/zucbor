@@ -221,7 +221,7 @@ test_that("an empty stream reads nothing", {
   expect_identical(collect(raw(), 3L)$values, list())
 })
 
-test_that("a million objects are read in memory bounded by the largest", {
+test_that("a million objects from a connection are each passed on, none kept (#86)", {
   skip_heavy()
   # 10^6 small maps from a connection: nothing accumulates, so the count
   # comes back without the stream ever being held as R values.

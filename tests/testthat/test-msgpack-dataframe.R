@@ -22,16 +22,17 @@ test_that("each column simplifies by the lattice, mixed kinds giving a list colu
                    list(msgpack_bigint("18446744073709551615"), 1L))
 })
 
-test_that("arrays of any other shape decode as without the option", {
+test_that("arrays of any other shape decode as without the option (#86)", {
   for (x in list(records(list(a = 1L), 2L), records(list(a = 1L), list(1L)),
                  msgpack_encode(list()), msgpack_encode(1:3),
                  hex_raw("92 81 01 02 81 a1 61 01"),           # an int key
                  hex_raw("91 81 a0 01"))) {                     # an empty key
-    expect_false(is.data.frame(msgpack_decode(x, data_frame = TRUE)), info = raw_hex(x))
+    expect_identical(msgpack_decode(x, data_frame = TRUE), msgpack_decode(x), info = raw_hex(x))
   }
   # A key twice in one row is not a frame, with duplicate_keys = TRUE.
   x <- hex_raw("91 82 a1 61 01 a1 61 02")
-  expect_false(is.data.frame(msgpack_decode(x, data_frame = TRUE, duplicate_keys = TRUE)))
+  expect_identical(msgpack_decode(x, data_frame = TRUE, duplicate_keys = TRUE),
+                   msgpack_decode(x, duplicate_keys = TRUE))
 })
 
 test_that("frames nest, and empty rows give rows with no columns", {

@@ -84,3 +84,15 @@ test_that("limits in messages are written in full, whatever the session's option
   hostile <- lapply(inputs, function(k) message_of(k[[1]], k[[2]]))
   expect_identical(hostile, plain)
 })
+
+test_that("a value the encoder refuses as an argument names `x` as arg (#81)", {
+  s <- "caf\xc3\xa9"
+  Encoding(s) <- "bytes"
+  for (x in list(s, list(a = s), list(1, list(s)))) {
+    e <- expect_error(msgpack_encode(x), class = "zumsgpack_invalid_argument")
+    expect_identical(e$arg, "x")
+    expect_identical(e$status, "ZMP_ERR_INVALID_VALUE")
+  }
+  e <- expect_error(msgpack_encode_seq(list(1, s)), class = "zumsgpack_invalid_argument")
+  expect_identical(e$arg, "x")
+})

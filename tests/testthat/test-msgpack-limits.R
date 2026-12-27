@@ -222,3 +222,25 @@ test_that("a classed number is refused as every limit, on every entry point (#66
     }
   }
 })
+
+test_that("every entry point's default limits are zumsgpack_info()'s (#74, #81)", {
+  lim <- zmp_default_limits()
+  expect_identical(zumsgpack_info()$limits, lim)
+  fns <- list(msgpack_decode = msgpack_decode, msgpack_decode_seq = msgpack_decode_seq,
+              msgpack_decode_prefix = msgpack_decode_prefix, msgpack_validate = msgpack_validate,
+              msgpack_annotate = msgpack_annotate, msgpack_read = msgpack_read,
+              msgpack_read_seq = msgpack_read_seq, msgpack_encode = msgpack_encode,
+              msgpack_encode_seq = msgpack_encode_seq,
+              # The readers pass `...` on through it, with these defaults.
+              zmp_read_options = zmp_read_options)
+  seen <- character()
+  for (fn in names(fns)) {
+    f <- formals(fns[[fn]])
+    for (arg in intersect(names(f), names(lim))) {
+      expect_identical(eval(f[[arg]], baseenv()), lim[[arg]], info = paste(fn, arg))
+      seen <- c(seen, paste(fn, arg))
+    }
+  }
+  # Every limit of every route is among them.
+  expect_length(seen, 25L)
+})

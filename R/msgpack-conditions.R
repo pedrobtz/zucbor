@@ -10,7 +10,14 @@
 #' \describe{
 #'   \item{`zumsgpack_invalid_argument`}{An argument was unusable: an input
 #'     that is not a raw vector, a flag that is not `TRUE` or `FALSE`, or a
-#'     limit that is not a positive whole number within its range.}
+#'     limit that is not a positive whole number within its range. When
+#'     encoding, also a value in `x` that cannot be written as it is: names
+#'     that are partly missing, `NA` or empty; a string that is not valid
+#'     UTF-8, cannot be translated to UTF-8 exactly or is marked `"bytes"`;
+#'     a factor code with no level; a `msgpack_map`, `msgpack_ext` or
+#'     `msgpack_bigint` not in the form its constructor gives, such as a
+#'     type -1 ext whose payload is not a timestamp; or a data frame column
+#'     without one element per row.}
 #'   \item{`zumsgpack_parse_error`}{The input is not well-formed
 #'     MessagePack: it ends early (a head, a length or a count claims more
 #'     bytes than there are), uses the reserved byte `0xc1`, or has bytes
@@ -22,7 +29,11 @@
 #'   \item{`zumsgpack_duplicate_key`}{A map has the same key twice and
 #'     `duplicate_keys = FALSE`. Keys are compared by value.}
 #'   \item{`zumsgpack_unrepresentable`}{The input is valid but holds a value
-#'     R cannot, such as a `str` containing U+0000.}
+#'     R cannot, such as a `str` containing U+0000. When encoding, `x`
+#'     holds a value MessagePack cannot: a `msgpack_bigint` outside -2^63 ..
+#'     2^64 - 1, a time outside a timestamp's 64-bit seconds, or a string,
+#'     raw vector, ext payload, array or map longer than 2^32 - 1. Running
+#'     out of memory for the encoding is reported with this class too.}
 #'   \item{`zumsgpack_unsupported_type`}{An R value with no MessagePack
 #'     form was given to the encoder.}
 #'   \item{`zumsgpack_handler_error`}{An extension handler raised an error.}
@@ -33,6 +44,8 @@
 #'     or file that cannot be opened, such as one that answers HTTP 404, or a
 #'     connection whose read raises an error.}
 #' }
+#'
+#' A fault while encoding says so: its message starts "cannot encode `x`".
 #'
 #' A condition raised while checking input carries `offset`, the 0-based
 #' byte offset of the object at fault, and `status`, the name of the
@@ -94,15 +107,20 @@ zmp_fault_message <- function(fault, class) {
   at <- if (is.na(fault$offset)) "" else
     paste0(" at byte ", format(fault$offset, scientific = FALSE))
   detail <- if (is.na(fault$detail)) "" else paste0(": ", fault$detail)
+  # Which way: the encoder's faults carry no offset (zmp_fail_encode() in
+  # src/zmp_encode.c), and every decoding fault has one (#71).
+  encoding <- is.na(fault$offset)
   switch(class[1L],
     zumsgpack_parse_error = paste0("MessagePack parse error", at, detail),
     zumsgpack_invalid_error = paste0("invalid MessagePack", at, detail),
     zumsgpack_duplicate_key = paste0("duplicate map key", at,
       if (identical(fault$status, "ZMP_ERR_KEY_COLLISION"))
         " once keys are converted to names" else ""),
-    zumsgpack_unrepresentable = paste0("MessagePack value R cannot hold", at, detail),
+    zumsgpack_unrepresentable = if (encoding) paste0("cannot encode `x`", detail) else
+      paste0("MessagePack value R cannot hold", at, detail),
     zumsgpack_unsupported_type = paste0("cannot encode `x`", detail),
-    zumsgpack_invalid_argument = paste0("cannot encode `x`", detail),
+    zumsgpack_invalid_argument = if (encoding) paste0("cannot encode `x`", detail) else
+      paste0("cannot decode the input", at, detail),
     zumsgpack_depth_limit = paste0("MessagePack nested deeper than max_depth = ",
       format(fault$limit_value, scientific = FALSE), at),
     zumsgpack_item_limit = paste0("MessagePack has more than max_items = ",

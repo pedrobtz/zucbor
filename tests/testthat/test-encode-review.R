@@ -258,3 +258,34 @@ test_that("a time limit stops a long encode in each of its loops, with nothing r
   # Nothing is left behind: the next encode works.
   expect_identical(msgpack_encode(list(a = 1L)), hex_raw("81 a1 61 01"))
 })
+
+# ---- messages --------------------------------------------------------------------
+
+test_that("the encoder's faults read in the encoder's direction (#71)", {
+  message_of <- function(expr, class) conditionMessage(expect_error(expr, class = class))
+  fault <- function(status, detail, offset) {
+    f <- list(status = status, detail = detail, offset = offset, limit = NA_character_,
+              limit_value = NA_real_)
+    zmp_fault_message(f, zmp_status_class[[status]])
+  }
+  expect_identical(
+    message_of(msgpack_encode(msgpack_bigint("18446744073709551616")), "zumsgpack_unrepresentable"),
+    "cannot encode `x`: a msgpack_bigint outside -2^63 .. 2^64 - 1 has no MessagePack form")
+  expect_identical(
+    message_of(msgpack_encode(utc(Inf)), "zumsgpack_unrepresentable"),
+    "cannot encode `x`: a time outside what a timestamp's 64-bit seconds hold")
+  # An allocation failure while encoding; tools/alloc-exercise.R makes the
+  # real one in the alloc-failure job.
+  expect_identical(fault("ZMP_ERR_UNREPRESENTABLE", "not enough memory for the encoding", NA_real_),
+                   "cannot encode `x`: not enough memory for the encoding")
+  expect_identical(message_of(msgpack_encode(1i), "zumsgpack_unsupported_type"),
+                   "cannot encode `x`: complex numbers have no MessagePack form")
+  expect_identical(message_of(msgpack_encode(list(a = 1, 2)), "zumsgpack_invalid_argument"),
+                   "cannot encode `x`: names must be all present and non-empty, or absent")
+  # The decoder's faults keep their direction, and a build-phase internal
+  # fault, classed invalid_argument, does not say it was encoding.
+  expect_identical(message_of(dec("a1 00"), "zumsgpack_unrepresentable"),
+                   "MessagePack value R cannot hold at byte 0: a str contains U+0000")
+  expect_identical(fault("ZMP_ERR_INVALID_VALUE", "internal: an unexpected head", 3),
+                   "cannot decode the input at byte 3: internal: an unexpected head")
+})

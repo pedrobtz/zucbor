@@ -10,7 +10,8 @@
 #' \describe{
 #'   \item{`zumsgpack_invalid_argument`}{An argument was unusable: an input
 #'     that is not a raw vector, a flag that is not `TRUE` or `FALSE`, or a
-#'     limit that is not a positive whole number within its range. When
+#'     limit that is not a positive whole number within its range, or is a
+#'     classed one such as a bit64 `integer64`. When
 #'     encoding, also a value in `x` that cannot be written as it is: names
 #'     that are partly missing, `NA` or empty; a string that is not valid
 #'     UTF-8, cannot be translated to UTF-8 exactly or is marked `"bytes"`;

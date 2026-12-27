@@ -200,3 +200,38 @@ expect_time_limit <- function(expr, label) {
   expect_match(if (is.null(r$error)) "no error" else conditionMessage(r$error),
                "elapsed time limit", info = label)
 }
+
+# test-limits.R and test-handlers.R
+
+# Every entry point that takes `arg`, as a function of its value, on input
+# that decodes: the decoders, the validator, the annotator and the readers
+# (all three routes), and with `encode = TRUE` the encoders. The readers
+# read `path`, which holds `bytes`.
+entry_routes <- function(arg, path, bytes = hex_raw("01"), encode = FALSE) {
+  with_arg <- function(f, ...) {
+    force(f)
+    fixed <- list(...)
+    function(value) do.call(f, c(fixed, stats::setNames(list(value), arg)))
+  }
+  routes <- list(
+    msgpack_decode = with_arg(msgpack_decode, bytes),
+    msgpack_decode_seq = with_arg(msgpack_decode_seq, bytes),
+    msgpack_decode_prefix = with_arg(msgpack_decode_prefix, bytes),
+    msgpack_read = with_arg(msgpack_read, path),
+    msgpack_read_seq = with_arg(msgpack_read_seq, path),
+    `msgpack_read_seq(each)` = with_arg(msgpack_read_seq, path, each = function(v) NULL)
+  )
+  if (arg %in% c("max_depth", "max_size", "max_items")) {
+    routes$msgpack_validate <- with_arg(msgpack_validate, bytes)
+    routes$msgpack_annotate <- with_arg(msgpack_annotate, bytes)
+  }
+  if (encode) {
+    routes$msgpack_encode <- with_arg(msgpack_encode, 1L)
+    routes$msgpack_encode_seq <- with_arg(msgpack_encode_seq, list(1L))
+  }
+  routes
+}
+
+# A stand-in for bit64's integer64: a double whose bits are the integer's,
+# so its value as a double is not the integer's (#66).
+fake_integer64 <- function(bits) structure(bits, class = "integer64")

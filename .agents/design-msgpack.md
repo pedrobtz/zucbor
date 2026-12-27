@@ -605,6 +605,11 @@ enumerator, since there is no vendored library's table to map.
 (256, capped at 1023 by the build phase's recursion), `max_items` (1e6,
 per object, per top-level object in a stream), `max_cells` (1e7).
 Depth counts arrays, maps and exts (an ext is one level, as a tag is).
+A limit is a plain number: a classed one, such as a bit64 `integer64`
+(a double holding the integer's bits) or `I(10)`, is
+`zumsgpack_invalid_argument` on every entry point (2026-12-27, #66: an
+`integer64` limit was read through its bits: `msgpack_read_seq()` with
+`max_size = as.integer64(1e6)` returned no objects for a file of three).
 The encoder counts what it writes the same way, so a data frame is one
 level for its array and one more for its rows only when it has a row: a
 zero-row frame is `90`, as `list()` is (2026-12-27, #72).

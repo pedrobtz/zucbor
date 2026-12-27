@@ -12,7 +12,8 @@ Every class below inherits from \code{zumsgpack_error}.
 \describe{
 \item{\code{zumsgpack_invalid_argument}}{An argument was unusable: an input
 that is not a raw vector, a flag that is not \code{TRUE} or \code{FALSE}, or a
-limit that is not a positive whole number within its range. When
+limit that is not a positive whole number within its range, or is a
+classed one such as a bit64 \code{integer64}. When
 encoding, also a value in \code{x} that cannot be written as it is: names
 that are partly missing, \code{NA} or empty; a string that is not valid
 UTF-8, cannot be translated to UTF-8 exactly or is marked \code{"bytes"};

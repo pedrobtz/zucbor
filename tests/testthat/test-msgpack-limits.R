@@ -203,3 +203,22 @@ test_that("the reserved byte 0xc1 is a parse error wherever it appears", {
     expect_s3_class(e, "zumsgpack_parse_error")
   }
 })
+
+test_that("a classed number is refused as every limit, on every entry point (#66)", {
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(hex_raw("01"), path)
+  # 1e6 as an integer64: its bits read as a double are about 4.9e-318.
+  classed <- list(fake_integer64(4.940656e-318), I(10), structure(10, class = "units"))
+  for (arg in c("max_depth", "max_size", "max_items", "max_cells")) {
+    routes <- entry_routes(arg, path, encode = arg == "max_depth")
+    for (route in names(routes)) {
+      for (v in classed) {
+        e <- expect_error(routes[[route]](v), class = "zumsgpack_invalid_argument",
+                          info = paste(route, arg, class(v)[1]))
+        expect_identical(e$arg, arg, info = paste(route, arg))
+      }
+      # The same number unclassed is a limit.
+      expect_no_error(routes[[route]](10))
+    }
+  }
+})

@@ -19,14 +19,17 @@ zmp_arg_flag <- function(x, arg, call = NULL) {
 }
 
 # A positive whole number no larger than `max`, or Inf where `allow_inf`.
-# `max` is the largest finite value C can take exactly.
+# `max` is the largest finite value C can take exactly. A classed number is
+# refused: an integer64 (bit64) is a double holding the integer's bits, and
+# its methods, not R's arithmetic, give its value (#66).
 zmp_arg_limit <- function(x, arg, max, allow_inf, call = NULL) {
-  ok <- is.numeric(x) && length(x) == 1L && !is.na(x) && x >= 1 &&
+  ok <- is.numeric(x) && !is.object(x) && length(x) == 1L && !is.na(x) && x >= 1 &&
     (is.infinite(x) && allow_inf || is.finite(x) && x == trunc(x) && x <= max)
   if (!ok) {
     range <- if (allow_inf)
       sprintf("a whole number from 1 to %s, or Inf", format(max, scientific = FALSE))
     else sprintf("a whole number from 1 to %s", format(max, scientific = FALSE))
+    if (is.object(x)) range <- paste0(range, ", not an object of class ", class(x)[[1L]])
     zmp_invalid_argument(arg, sprintf("`%s` must be %s.", arg, range), call)
   }
   invisible(x)

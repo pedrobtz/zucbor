@@ -1,0 +1,11 @@
+source("<W>/hunt-1/common.R")
+wire <- unhex("8201a16103a162")                    # {1: "a", 3: "b"} as a peer wrote it
+m <- msgpack_decode(wire)
+b1 <- msgpack_encode(m); b2 <- msgpack_encode(m, auto_unbox = FALSE)
+cat("decoded then encoded, default      :", hex(b1), " same as wire:", identical(b1, wire), "\n")
+cat("decoded then encoded, auto_unbox=F :", hex(b2), "\n")
+print(msgpack_annotate(b2))
+cat("python plain unpackb of that:", system2(file.path(HUNT, "venv/bin/python"), c("-c", shQuote(sprintf("import msgpack; print(msgpack.unpackb(bytes.fromhex('%s'), strict_map_key=False))", hex(b2)))), stdout = TRUE, stderr = TRUE)[1:6], sep = "\n  ")
+cat("\nnamed list, auto_unbox = FALSE:", hex(msgpack_encode(list(a = "x"), auto_unbox = FALSE)), " (key stays a str, value boxed)\n")
+cat("map with str key, auto_unbox = FALSE:", hex(msgpack_encode(msgpack_map(list("a"), list("x")), auto_unbox = FALSE)), " (key boxed too)\n")
+cat("same map two ways differ:", !identical(msgpack_encode(list(a = "x"), auto_unbox = FALSE), msgpack_encode(msgpack_map(list("a"), list("x")), auto_unbox = FALSE)), "\n")

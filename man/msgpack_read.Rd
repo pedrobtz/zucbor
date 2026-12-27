@@ -16,7 +16,7 @@ before the input is opened, and any other argument is
 \item{max_size}{Largest input allowed, in bytes, or \code{Inf}.}
 }
 \value{
-As \code{\link[=msgpack_decode]{msgpack_decode()}}.
+The decoded value, as \code{\link[=msgpack_decode]{msgpack_decode()}} returns it.
 }
 \description{
 Reads the input and decodes it as \code{\link[=msgpack_decode]{msgpack_decode()}} would. At most

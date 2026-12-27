@@ -1,4 +1,4 @@
-#' Teach msgpack_encode() a class
+#' Teach `msgpack_encode()` a class
 #'
 #' `msgpack_encode()` calls `as_msgpack()` on any object whose class it does
 #' not know, and encodes what the method returns. A data frame column of

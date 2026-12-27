@@ -35,6 +35,17 @@ zmp_arg_limit <- function(x, arg, max, allow_inf, call = NULL) {
   invisible(x)
 }
 
+# The 0-based code of a choice, the way C reads it. The default is the whole
+# choice vector, as with match.arg(); anything else must be one of them.
+zmp_arg_choice <- function(x, arg, choices, call = NULL) {
+  if (identical(x, choices)) return(0L)
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% choices) {
+    zmp_invalid_argument(arg, sprintf("`%s` must be one of %s.", arg,
+                                      paste0('"', choices, '"', collapse = ", ")), call)
+  }
+  match(x, choices) - 1L
+}
+
 zmp_arg_limits <- function(max_depth, max_size, max_items, call = NULL) {
   zmp_arg_limit(max_depth, "max_depth", zmp_max_depth_cap(), allow_inf = FALSE, call)
   zmp_arg_limit(max_size, "max_size", 2^53, allow_inf = TRUE, call)
@@ -43,8 +54,14 @@ zmp_arg_limits <- function(max_depth, max_size, max_items, call = NULL) {
 
 zmp_max_depth_cap <- function() 1023L
 
+# What x is, for a message: "NULL", "a double vector", "an integer
+# vector", "a list", or "an object of type environment".
 zmp_describe <- function(x) {
-  if (is.null(x)) "NULL" else sprintf("a %s vector", typeof(x))
+  type <- typeof(x)
+  if (is.null(x)) return("NULL")
+  if (type == "list") return("a list")
+  if (!is.atomic(x)) return(sprintf("an object of type %s", type))
+  sprintf("%s %s vector", if (grepl("^[aeiou]", type)) "an" else "a", type)
 }
 
 # Check modes, as src/zmp_check.h numbers them.

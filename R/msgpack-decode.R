@@ -196,14 +196,3 @@ zmp_decode_with <- function(x, opts, call) {
   if (opts$codes[[1L]] == zmp_mode[["prefix"]]) list(value = res[[2L]], consumed = res[[3L]])
   else res[[2L]]
 }
-
-# The 0-based code of a choice, the way C reads it. The default is the whole
-# choice vector, as with match.arg(); anything else must be one of them.
-zmp_arg_choice <- function(x, arg, choices, call = NULL) {
-  if (identical(x, choices)) return(0L)
-  if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% choices) {
-    zmp_invalid_argument(arg, sprintf("`%s` must be one of %s.", arg,
-                                      paste0('"', choices, '"', collapse = ", ")), call)
-  }
-  match(x, choices) - 1L
-}

@@ -25,7 +25,7 @@
 #'   before the input is opened, and any other argument is
 #'   `zumsgpack_invalid_argument`.
 #' @inheritParams msgpack_decode
-#' @return As [msgpack_decode()].
+#' @return The decoded value, as [msgpack_decode()] returns it.
 #' @export
 #' @examples
 #' path <- tempfile(fileext = ".msgpack")

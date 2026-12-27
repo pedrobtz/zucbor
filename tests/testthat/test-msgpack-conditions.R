@@ -96,3 +96,13 @@ test_that("a value the encoder refuses as an argument names `x` as arg (#81)", {
   e <- expect_error(msgpack_encode_seq(list(1, s)), class = "zumsgpack_invalid_argument")
   expect_identical(e$arg, "x")
 })
+
+test_that("a message names what a non-raw input is, with its article (#97)", {
+  msg <- function(x) conditionMessage(tryCatch(msgpack_decode(x), error = identity))
+  expect_match(msg(1L), "not an integer vector", fixed = TRUE)
+  expect_match(msg("a"), "not a character vector", fixed = TRUE)
+  expect_match(msg(list()), "not a list", fixed = TRUE)
+  expect_match(msg(globalenv()), "not an object of type environment", fixed = TRUE)
+  expect_match(msg(identity), "not an object of type closure", fixed = TRUE)
+  expect_match(msg(NULL), "not NULL", fixed = TRUE)
+})

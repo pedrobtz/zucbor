@@ -3,7 +3,7 @@
 \name{as_msgpack}
 \alias{as_msgpack}
 \alias{as_msgpack.default}
-\title{Teach msgpack_encode() a class}
+\title{Teach \code{msgpack_encode()} a class}
 \usage{
 as_msgpack(x, ...)
 

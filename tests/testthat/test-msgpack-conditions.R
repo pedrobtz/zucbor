@@ -19,3 +19,68 @@ test_that("the call attached is the user's", {
   e <- tryCatch(msgpack_validate(hex_raw("c1"), error = TRUE), error = identity)
   expect_identical(e$call[[1]], quote(msgpack_validate))
 })
+
+test_that("every decode entry point reports the user's call, for an argument and a fault (#70)", {
+  bad <- hex_raw("01 c1")
+  nul <- hex_raw("01 a2 61 00")
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(bad, path)
+  nul_path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(nul, nul_path)
+  ext_path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(hex_raw("01 d4 05 00"), ext_path)
+  h <- list("5" = function(d) stop("no"))
+  f <- function(v) NULL
+  calls <- alist(
+    msgpack_decode(bad, simplify = "x"), msgpack_decode(bad), msgpack_decode(nul),
+    msgpack_decode_seq(bad, max_depth = 0), msgpack_decode_seq(bad), msgpack_decode_seq(nul),
+    msgpack_decode_prefix(bad, map_keys = 1), msgpack_decode_prefix(hex_raw("c1")),
+    msgpack_validate(bad, max_items = 0), msgpack_validate(bad, error = TRUE),
+    msgpack_annotate(bad, max_depth = 0), msgpack_annotate(bad),
+    msgpack_read(path, simplify = "x"), msgpack_read(path), msgpack_read(nul_path),
+    msgpack_read(path, simplfy = "x"), msgpack_read(path, max_size = 0),
+    msgpack_read_seq(path, simplify = "x"), msgpack_read_seq(path), msgpack_read_seq(nul_path),
+    msgpack_read_seq(path, simplfy = "x"), msgpack_read_seq(ext_path, ext_handlers = h),
+    msgpack_read_seq(path, each = f, simplify = "x"), msgpack_read_seq(path, each = f),
+    msgpack_read_seq(nul_path, each = f), msgpack_read_seq(path, each = f, simplfy = "x"),
+    msgpack_read_seq(path, each = 1), msgpack_read_seq(ext_path, each = f, ext_handlers = h),
+    msgpack_read_seq(path, each = f, max_cells = 0)
+  )
+  for (cl in calls) {
+    e <- tryCatch(eval(cl), error = identity)
+    expect_s3_class(e, "zumsgpack_error")
+    expect_identical(conditionCall(e), cl, info = deparse(cl))
+  }
+})
+
+test_that("an option is data: a language object is refused, never evaluated (#70)", {
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(hex_raw("01"), path)
+  for (read in list(function(...) msgpack_read(path, ...),
+                    function(...) msgpack_read_seq(path, ...),
+                    function(...) msgpack_read_seq(path, each = identity, ...))) {
+    e <- tryCatch(read(quote(stop("evaluated!"))), error = identity)
+    expect_s3_class(e, "zumsgpack_invalid_argument")
+    expect_identical(e$arg, "simplify")
+    e <- tryCatch(read(max_items = quote(stop("evaluated!"))), error = identity)
+    expect_s3_class(e, "zumsgpack_invalid_argument")
+    expect_identical(e$arg, "max_items")
+  }
+})
+
+test_that("limits in messages are written in full, whatever the session's options (#70)", {
+  inputs <- list(
+    depth = list(hex_raw("91 91 91 c0"), list(max_depth = 2)),
+    items = list(hex_raw("93 01 02 03"), list(max_items = 3)),
+    size = list(hex_raw("93 01 02 03"), list(max_size = 3)),
+    cells = list(hex_raw("92 81 a1 61 01 81 a1 62 02"), list(data_frame = TRUE, max_cells = 3))
+  )
+  message_of <- function(x, opts) {
+    tryCatch(do.call(msgpack_decode, c(list(x), opts)), error = conditionMessage)
+  }
+  plain <- lapply(inputs, function(k) message_of(k[[1]], k[[2]]))
+  expect_identical(plain$depth, "MessagePack nested deeper than max_depth = 2 at byte 2")
+  withr::local_options(scipen = -5, OutDec = ",", digits = 3)
+  hostile <- lapply(inputs, function(k) message_of(k[[1]], k[[2]]))
+  expect_identical(hostile, plain)
+})

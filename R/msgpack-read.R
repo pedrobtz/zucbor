@@ -15,7 +15,9 @@
 #' cause.
 #'
 #' @param file A file path, a URL, or a connection.
-#' @param ... Arguments passed on to [msgpack_decode()].
+#' @param ... Arguments passed on to [msgpack_decode()]. They are checked
+#'   before the input is opened, and any other argument is
+#'   `zumsgpack_invalid_argument`.
 #' @inheritParams msgpack_decode
 #' @return As [msgpack_decode()].
 #' @export
@@ -26,7 +28,36 @@
 #' unlink(path)
 msgpack_read <- function(file, ..., max_size = 64 * 1024^2) {
   call <- sys.call()
-  msgpack_decode(zmp_read_bounded(file, max_size, call), ..., max_size = max_size)
+  opts <- zmp_read_options(..., .mode = zmp_mode[["one"]], .max_size = max_size, .call = call)
+  zmp_decode_with(zmp_read_bounded(file, max_size, call), opts, call)
+}
+
+# The options msgpack_read() and msgpack_read_seq() pass on through `...`:
+# msgpack_decode()'s, with its defaults and in its order, but max_size, the
+# reader's own. They are checked before the input is opened, and with the
+# user's call, which this function is given rather than finding (#70). An
+# argument that is none of them is refused here, since R would otherwise
+# refuse it against this function.
+zmp_read_options <- function(simplify = c("preserve", "none"),
+                             map_keys = c("auto", "map", "string"),
+                             ext = c("convert", "keep"),
+                             big_integers = c("bigint", "double", "error"),
+                             duplicate_keys = FALSE, max_depth = 256L,
+                             max_items = 1e6, ext_handlers = NULL,
+                             data_frame = FALSE, max_cells = 1e7, ...,
+                             .mode, .max_size, .call) {
+  if (...length()) {
+    arg <- c(...names(), "")[[1L]]
+    if (is.na(arg) || !nzchar(arg)) {
+      zmp_invalid_argument("...", "too many arguments: the options are msgpack_decode()'s.",
+                           .call)
+    }
+    zmp_invalid_argument(arg, sprintf("unused argument `%s`: the options are msgpack_decode()'s.",
+                                      arg), .call)
+  }
+  zmp_decode_options(.mode, simplify, map_keys, ext, big_integers, duplicate_keys,
+                     max_depth, .max_size, max_items, ext_handlers, data_frame,
+                     max_cells, .call)
 }
 
 # Reads at most max_size + 1 bytes: one past the limit is enough to know the

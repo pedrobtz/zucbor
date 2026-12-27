@@ -81,15 +81,16 @@ spec_formats <- function() {
 
 # test-stream.R
 
+# msgpack_read_seq(each =)'s options, as zmp_read_stream() takes them.
+stream_opts <- function(..., max_size = 64 * 1024^2) {
+  zmp_read_options(..., .mode = zmp_mode[["stream"]], .max_size = max_size, .call = NULL)
+}
+
 stream_of <- function(bytes, chunk, each = function(v) NULL, ...) {
   con <- rawConnection(bytes)
   on.exit(close(con))
-  args <- list(...)
-  zmp_read_stream(con, each, max_size = args$max_size %||% (64 * 1024^2),
-                  args[setdiff(names(args), "max_size")], call = NULL, chunk = chunk)
+  zmp_read_stream(con, each, stream_opts(...), call = NULL, chunk = chunk)
 }
-
-`%||%` <- function(a, b) if (is.null(a)) b else a
 
 collect <- function(bytes, chunk, ...) {
   out <- list()

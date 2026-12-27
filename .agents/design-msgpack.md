@@ -476,6 +476,17 @@ object over `max_size`, a build fault or a handler's error dropped the
 objects before it in the same block, and a build fault's offset counted
 from the block.)
 
+The readers check every option first, with the user's call, before they
+open the input: `msgpack_read(con, simplify = "x")` leaves `con` where it
+was. An argument in a reader's `...` that is none of `msgpack_decode()`'s
+options is `zumsgpack_invalid_argument` with the user's call, since R
+would otherwise report it against an internal function. Every limit in a
+message is written with `format(scientific = FALSE)`. (Decided
+2026-12-27, #70: the readers without `each` read the whole input before
+checking, the stream reader took its call from `sys.call(-1L)` through
+`do.call()`, which also evaluated a language object passed as an option,
+and `scipen = -5` wrote `max_depth = 2e+00`.)
+
 ## 11. Errors
 
 `zucbor` §10 with the prefix changed: every condition inherits

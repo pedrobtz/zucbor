@@ -74,10 +74,11 @@ for (i in 1:200) {
 # Stage 5: every seed as a prefix, and the seeds back to back as a stream
 # in blocks of 1, 3 and 7 bytes, faults included.
 for (x in seeds) tryCatch(msgpack_decode_prefix(c(x, as.raw(0xc1))), zumsgpack_error = function(e) NULL)
-stream <- unlist(seeds[seq(1, length(seeds), by = 3)])
+stream_opts <- zumsgpack:::zmp_read_options(.mode = 3L, .max_size = 64 * 1024^2, .call = NULL)
+bytes <- unlist(seeds[seq(1, length(seeds), by = 3)])
 for (chunk in c(1L, 3L, 7L)) {
-  con <- rawConnection(stream)
-  tryCatch(zumsgpack:::zmp_read_stream(con, function(v) NULL, 64 * 1024^2, list(), NULL, chunk),
+  con <- rawConnection(bytes)
+  tryCatch(zumsgpack:::zmp_read_stream(con, function(v) NULL, stream_opts, NULL, chunk),
            zumsgpack_error = function(e) NULL)
   close(con)
 }
@@ -98,7 +99,9 @@ faults <- list(
 for (f in faults) {
   for (chunk in c(1L, 7L, 65536L)) {
     con <- rawConnection(c(good, f[[1L]]))
-    tryCatch(zumsgpack:::zmp_read_stream(con, function(v) NULL, 64 * 1024^2, f[[2L]], NULL, chunk),
+    opts <- do.call(zumsgpack:::zmp_read_options, c(f[[2L]], list(.mode = 3L, .max_size = 64 * 1024^2,
+                                                                  .call = NULL)))
+    tryCatch(zumsgpack:::zmp_read_stream(con, function(v) NULL, opts, NULL, chunk),
              zumsgpack_error = function(e) NULL)
     close(con)
   }

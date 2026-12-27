@@ -113,3 +113,24 @@ test_that("a path's bytes are read as they are, whatever they start with (#62)",
     }
   }
 })
+
+test_that("every option is checked before any input is read (#70)", {
+  readers <- list(
+    function(con) msgpack_read(con, simplify = "x"),
+    function(con) msgpack_read(con, max_depth = 0),
+    function(con) msgpack_read(con, simplfy = "x"),
+    function(con) msgpack_read_seq(con, simplify = "x"),
+    function(con) msgpack_read_seq(con, max_cells = 0),
+    function(con) msgpack_read_seq(con, simplfy = "x"),
+    function(con) msgpack_read_seq(con, each = identity, simplify = "x"),
+    function(con) msgpack_read_seq(con, each = identity, ext_handlers = 1),
+    function(con) msgpack_read_seq(con, each = identity, simplfy = "x")
+  )
+  for (i in seq_along(readers)) {
+    con <- rawConnection(hex_raw("93 01 02 03 04 05 06 07 08 09"))
+    e <- tryCatch(readers[[i]](con), error = identity)
+    expect_s3_class(e, "zumsgpack_invalid_argument")
+    expect_identical(seek(con), 0, info = i)
+    close(con)
+  }
+})

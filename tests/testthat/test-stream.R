@@ -148,7 +148,7 @@ test_that("every object before a fault reaches each, and the fault has its strea
 test_that("a head claiming 4 GiB is refused at max_size, not read to the end", {
   con <- rawConnection(c(hex_raw("db ff ff ff ff"), as.raw(rep(0x61, 1e5))))
   on.exit(close(con))
-  e <- expect_error(zmp_read_stream(con, function(v) NULL, max_size = 1000, list(), NULL),
+  e <- expect_error(zmp_read_stream(con, function(v) NULL, stream_opts(max_size = 1000), NULL),
                     class = "zumsgpack_size_limit")
   expect_identical(e$offset, 0)
 })
@@ -203,8 +203,7 @@ test_that("a million objects are read in memory bounded by the largest", {
   con <- rawConnection(bytes)
   on.exit(close(con))
   seen <- 0
-  n <- zmp_read_stream(con, function(v) seen <<- seen + v$v, 64 * 1024^2, list(max_items = 5),
-                       NULL)
+  n <- zmp_read_stream(con, function(v) seen <<- seen + v$v, stream_opts(max_items = 5), NULL)
   expect_identical(n, 1e6)
   expect_identical(seen, 1e6)
 })
@@ -218,7 +217,7 @@ test_that("an interrupt during a stream read unwinds", {
   on.exit(close(con))
   interrupted <- tryCatch({
     setTimeLimit(elapsed = 0.01, transient = TRUE)
-    zmp_read_stream(con, function(v) NULL, 64 * 1024^2, list(), NULL)
+    zmp_read_stream(con, function(v) NULL, stream_opts(), NULL)
     FALSE
   }, error = function(e) TRUE, finally = setTimeLimit())
   expect_true(interrupted)

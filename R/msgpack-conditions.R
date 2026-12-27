@@ -104,7 +104,7 @@ zmp_fault_message <- function(fault, class) {
     zumsgpack_unsupported_type = paste0("cannot encode `x`", detail),
     zumsgpack_invalid_argument = paste0("cannot encode `x`", detail),
     zumsgpack_depth_limit = paste0("MessagePack nested deeper than max_depth = ",
-                                   fault$limit_value, at),
+      format(fault$limit_value, scientific = FALSE), at),
     zumsgpack_item_limit = paste0("MessagePack has more than max_items = ",
       format(fault$limit_value, scientific = FALSE), " objects", at),
     zumsgpack_size_limit = paste0("MessagePack input is larger than max_size = ",

@@ -9,7 +9,9 @@ msgpack_read(file, ..., max_size = 64 * 1024^2)
 \arguments{
 \item{file}{A file path, a URL, or a connection.}
 
-\item{...}{Arguments passed on to \code{\link[=msgpack_decode]{msgpack_decode()}}.}
+\item{...}{Arguments passed on to \code{\link[=msgpack_decode]{msgpack_decode()}}. They are checked
+before the input is opened, and any other argument is
+\code{zumsgpack_invalid_argument}.}
 
 \item{max_size}{Largest input allowed, in bytes, or \code{Inf}.}
 }

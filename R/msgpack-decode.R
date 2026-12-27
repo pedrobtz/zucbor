@@ -151,6 +151,19 @@ zmp_decode <- function(x, mode, simplify, map_keys, ext, big_integers,
                        duplicate_keys, max_depth, max_size, max_items,
                        ext_handlers, data_frame, max_cells, call) {
   zmp_arg_raw(x, "x", call)
+  opts <- zmp_decode_options(mode, simplify, map_keys, ext, big_integers,
+                             duplicate_keys, max_depth, max_size, max_items,
+                             ext_handlers, data_frame, max_cells, call)
+  zmp_decode_with(x, opts, call)
+}
+
+# The decoding options, checked, as C takes them: the codes and the limits
+# (max_items, max_cells, max_size) of zmp_decode_raw(), and the handlers.
+# Every decoder and reader checks them here, a reader before it opens its
+# input (#70).
+zmp_decode_options <- function(mode, simplify, map_keys, ext, big_integers,
+                               duplicate_keys, max_depth, max_size, max_items,
+                               ext_handlers, data_frame, max_cells, call) {
   simplify <- zmp_arg_choice(simplify, "simplify", c("preserve", "none"), call)
   map_keys <- zmp_arg_choice(map_keys, "map_keys", c("auto", "map", "string"), call)
   ext <- zmp_arg_choice(ext, "ext", c("convert", "keep"), call)
@@ -161,14 +174,19 @@ zmp_decode <- function(x, mode, simplify, map_keys, ext, big_integers,
   zmp_arg_limits(max_depth, max_size, max_items, call)
   zmp_arg_limit(max_cells, "max_cells", 2^53, allow_inf = TRUE, call)
   handlers <- zmp_arg_handlers(ext_handlers, call)
+  list(codes = as.integer(c(mode, duplicate_keys, max_depth, simplify, map_keys,
+                            big_integers, ext, data_frame)),
+       limits = c(as.numeric(max_items), as.numeric(max_cells), as.numeric(max_size)),
+       handlers = handlers)
+}
+
+# Decodes the whole of x with options zmp_decode_options() has checked.
+zmp_decode_with <- function(x, opts, call) {
+  max_size <- opts$limits[[3L]]
   if (length(x) > max_size) zmp_raise_fault(zmp_size_fault(max_size), call)
-  opts <- c(mode, duplicate_keys, max_depth, simplify, map_keys, big_integers, ext,
-            data_frame)
-  res <- .Call(zmp_decode_raw, x, as.integer(opts),
-               c(as.numeric(max_items), as.numeric(max_cells), as.numeric(max_size)),
-               call, handlers)
+  res <- .Call(zmp_decode_raw, x, opts$codes, opts$limits, call, opts$handlers)
   if (!is.null(res[[1L]])) zmp_raise_fault(res[[1L]], call)
-  if (mode == zmp_mode[["prefix"]]) list(value = res[[2L]], consumed = res[[3L]])
+  if (opts$codes[[1L]] == zmp_mode[["prefix"]]) list(value = res[[2L]], consumed = res[[3L]])
   else res[[2L]]
 }
 

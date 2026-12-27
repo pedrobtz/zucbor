@@ -66,7 +66,8 @@
 #' With `data_frame = TRUE`, an array of maps -- the usual way to send a
 #' table, one map per row -- becomes a data frame. Its columns are the
 #' union of the keys, in the order they are first seen; a key a row lacks
-#' is `NA`; and each column simplifies by the same rules as an array, so a
+#' is read as `nil`, so `NA` in an atomic column and `NULL` in a list
+#' column; and each column simplifies by the same rules as an array, so a
 #' column of mixed kinds is a list column. Row names are not kept, since
 #' the format has none. Rows that share no keys make a frame with as many
 #' columns as rows, quadratic in the input, so the number of cells is

@@ -32,17 +32,17 @@ check. Add `(own)` when that workflow is the package's own rather than a
 call to r-actions.
 
 <!-- markdownlint-disable MD013 -->
-| Check         | Status | Where                                                                                                                 |
-| ------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
-| sanitizers    | done   | native-checks.yaml                                                                                                    |
-| valgrind      | done   | native-checks.yaml                                                                                                    |
-| rchk          | done   | native-checks.yaml                                                                                                    |
-| gctorture     | done   | gctorture.yaml                                                                                                        |
-| analyzers     | done   | native-checks.yaml                                                                                                    |
-| alloc-failure | done   | alloc-failure.yaml                                                                                                    |
-| mutation      | done   | mutation.yaml (29 of 189 mutants of `zmp_walk.c` survive, each equivalent, with its reason in the roadmap's Stage 10) |
-| fuzz          | done   | fuzz.yaml                                                                                                             |
-| fuzz-reach    | done   | fuzz.yaml (`reach-floor: 97` over the check phase, which reaches 99.2% of its lines)                                  |
+| Check         | Status | Where                                                                                                                                                                                      |
+| ------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| sanitizers    | done   | native-checks.yaml                                                                                                                                                                         |
+| valgrind      | done   | native-checks.yaml                                                                                                                                                                         |
+| rchk          | done   | native-checks.yaml                                                                                                                                                                         |
+| gctorture     | done   | gctorture.yaml                                                                                                                                                                             |
+| analyzers     | done   | native-checks.yaml                                                                                                                                                                         |
+| alloc-failure | done   | alloc-failure.yaml                                                                                                                                                                         |
+| mutation      | done   | mutation.yaml (29 of 189 mutants of `zmp_walk.c` survive: 28 equivalent, each with its reason in the roadmap's Stage 10, and 357:32, which gates.yaml's exact-size ASan replays kill, #78) |
+| fuzz          | done   | fuzz.yaml                                                                                                                                                                                  |
+| fuzz-reach    | done   | fuzz.yaml (`reach-floor: 97` over the check phase, which reaches 99.2% of its lines)                                                                                                       |
 <!-- markdownlint-enable MD013 -->
 
 `gates.yaml` (own) runs what r-actions has no workflow for: the symbol

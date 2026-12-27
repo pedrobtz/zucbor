@@ -1187,8 +1187,9 @@ gap it names is closed or deferred with a reason.
   encoder's bound at the largest double below 2^63.
 - **#38, #39, #43 and #44 are deferred**, in the table at the end.
 
-The 29 surviving mutants, all in `zmp_walk.c`, and why each changes
-nothing the driver can see:
+The 29 surviving mutants, all in `zmp_walk.c`: 28 that change nothing
+the driver can see, and why, and one, after the table, that is not
+equivalent:
 
 <!-- markdownlint-disable MD013 -->
 | Line:column | Mutant | Why it is equivalent |
@@ -1207,12 +1208,21 @@ nothing the driver can see:
 | 352:38 | `<` to `<=` | At `remaining == 65,536` both arms are equal |
 | 357:18 | `<` to `>=` | Turns the scalar fast path off; the general loop makes the same checks |
 | 357:32 | `<` to `>=` | The same |
-| 357:32 | `<` to `<=` | Reads one byte past the input, then breaks on `len - pos < hlen`; only a sanitizer would see it, and Mull runs none |
 | 359:26 | `>` to `>=` | `float 64` leaves the fast path for the general loop |
 | 359:51 | `<` to `<=` | A scalar that ends the input leaves the fast path for the general loop |
 | 369:15 | `<` to `<=` | One block per call to the fast path; the general loop goes on from there |
 | 503:40 | `>` to `>=` | At `len - start == max_size` the cap is the input's end either way |
 <!-- markdownlint-enable MD013 -->
+
+357:32, `<` to `<=`, left the table on 2026-12-27 (#78). It reads one
+byte past the input, which the replays hid in their buffers' slack: the
+standalone probe and the replay driver now hand each input over in a
+`malloc()` of exactly its size, and the seeds `93 cc 01 02` and
+`92 cd 00 01 02` end a scalar run at the input's last byte. With the
+mutant, `tools/run-standalone` and `tools/run-fuzz --replay` both fail
+on an ASan heap-buffer-overflow in `scalar_run()`. Mull still reports it
+surviving: `fuzz/mutation_check.c` pads its copies with `0xc1`, and runs
+no sanitizer.
 
 ---
 

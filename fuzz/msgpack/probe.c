@@ -2,7 +2,9 @@
  * under the default limits. Options: --seq, --prefix, --stream for the other
  * modes, --dup to accept duplicate keys, --depth N and --items N for the
  * limits, and --size N for a stream's bytes per object. Used by
- * tools/run-mutation-check and the standalone gate. */
+ * tools/run-mutation-check and the standalone gate. Each input is checked
+ * in a malloc() of exactly its size, so the sanitized standalone gate sees
+ * a read one byte past the end (#78). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +36,13 @@ static unsigned char *slurp(const char *path, size_t *n)
         buf[(*n)++] = (unsigned char) c;
     }
     fclose(f);
-    return buf ? buf : malloc(1);
+    unsigned char *exact = malloc(*n);
+    if (!exact && *n == 0)
+        exact = malloc(1);  /* malloc(0) may return NULL; nothing is read */
+    if (exact && *n)
+        memcpy(exact, buf, *n);
+    free(buf);
+    return exact;
 }
 
 int main(int argc, char **argv)

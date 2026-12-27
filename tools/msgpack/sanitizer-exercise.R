@@ -123,7 +123,8 @@ for (i in 1:100) msgpack_decode(msgpack_encode(df), data_frame = TRUE)
 
 # Stage 13 (encoder review): strings translated to UTF-8 in every session
 # the machine has, holes and bytes refused; data frame columns converted or
-# refused; malformed classed lists, ext -1 payloads and S4 objects refused;
+# refused, classed list columns among them; malformed classed lists, ext -1
+# payloads, non-character bigints and S4 objects refused;
 # and a sequence long enough to reach the interrupt check.
 fails <- function(expr) tryCatch({ expr; FALSE }, zumsgpack_error = function(e) TRUE)
 latin <- c("caf\xe9", strrep("\x80\xe9\xff", 4000), "\x81", "a\x9db")
@@ -151,13 +152,20 @@ for (x in list(structure(list(-1L, as.raw(1:3)), names = c("type", "data"), clas
                structure(list(1L, raw(2)), names = c("data", "type"), class = "msgpack_ext"),
                structure(list(keys = list("a")), class = "msgpack_map"),
                structure(1:2, class = "msgpack_map"),
-               structure(5L, levels = "a", class = "factor"))) {
+               structure(5L, levels = "a", class = "factor"),
+               structure(1, class = "msgpack_bigint"), structure(1:3, class = "data.frame"),
+               structure(list(r = structure(list(a = 1:2, b = 3:4), class = "zmp_ex_rcrd")),
+                         row.names = 1:2, class = "data.frame"))) {
   refused <- c(refused, fails(msgpack_encode(x)))
 }
 methods::setClass("zmp_ex_s4", contains = "numeric", where = environment())
 refused <- c(refused, fails(msgpack_encode(methods::new("zmp_ex_s4", 1))))
 stopifnot(all(refused))
 invisible(msgpack_encode(data.frame(a = integer(0)), max_depth = 1L))
+# The str preview's escapes and its cut, at every offset of a control.
+for (k in 0:34) {
+  invisible(msgpack_annotate(msgpack_encode(paste0(strrep("a", k), "\u202e\u0085\u0001\"\u00e9"))))
+}
 invisible(msgpack_encode(seq_len(200000)))
 invisible(msgpack_encode(lapply(seq_len(70000), function(i) i %% 7L)))
 cat(sprintf("==> %d checks, %d decodes and %d encodes over %d seeds; handlers, timestamps, streams, frames, annotations\n",

@@ -26,7 +26,9 @@ is its element \emph{i}. A method returns
 something zumsgpack can encode: often a \code{\link[=msgpack_ext]{msgpack_ext()}} carrying the
 value's bytes under an extension type of the caller's choosing, or a
 plain list or vector. The default method returns \code{x} unchanged, so an
-object without a method is encoded as its underlying type.
+object without a method is encoded as its underlying type, except as a
+data frame column that is a list: its elements are fields rather than
+rows, so it is \code{zumsgpack_unsupported_type}.
 }
 \details{
 The method's result is not passed to \code{as_msgpack()} again, though its

@@ -8,7 +8,9 @@
 #' something zumsgpack can encode: often a [msgpack_ext()] carrying the
 #' value's bytes under an extension type of the caller's choosing, or a
 #' plain list or vector. The default method returns `x` unchanged, so an
-#' object without a method is encoded as its underlying type.
+#' object without a method is encoded as its underlying type, except as a
+#' data frame column that is a list: its elements are fields rather than
+#' rows, so it is `zumsgpack_unsupported_type`.
 #'
 #' The method's result is not passed to `as_msgpack()` again, though its
 #' elements are, so a chain of methods cannot loop; a method that returns

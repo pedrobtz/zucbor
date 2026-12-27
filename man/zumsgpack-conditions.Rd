@@ -17,10 +17,11 @@ classed one such as a bit64 \code{integer64}. When
 encoding, also a value in \code{x} that cannot be written as it is: names
 that are partly missing, \code{NA} or empty; a string that is not valid
 UTF-8, cannot be translated to UTF-8 exactly or is marked \code{"bytes"};
-a factor code with no level; a \code{msgpack_map}, \code{msgpack_ext} or
-\code{msgpack_bigint} not in the form its constructor gives, such as a
-type -1 ext whose payload is not a timestamp; or a data frame column
-without one element per row.}
+a factor code with no level; a \code{msgpack_map}, \code{msgpack_ext},
+\code{msgpack_bigint} or data frame not in the form its constructor
+gives, such as a type -1 ext whose payload is not a timestamp, a
+\code{msgpack_bigint} that is not character or a data frame that is not
+a list; or a data frame column without one element per row.}
 \item{\code{zumsgpack_parse_error}}{The input is not well-formed
 MessagePack: it ends early (a head, a length or a count claims more
 bytes than there are), uses the reserved byte \code{0xc1}, or has bytes

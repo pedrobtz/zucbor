@@ -346,3 +346,58 @@ test_that("a time limit stops msgpack_annotate() in its C loop, with nothing ret
   # Nothing is left behind: the next annotation works.
   expect_length(msgpack_annotate(msgpack_encode(1:2)), 3L)
 })
+
+# ---- siblings of #52 and #60 that unit B found ------------------------------------
+
+test_that("a list column of a class with no as_msgpack() method is refused, not split by field (#52)", {
+  frame <- function(n, col) {
+    structure(list(id = seq_len(n), r = col), row.names = seq_len(n), class = "data.frame")
+  }
+  rcrd <- structure(list(a = 1:3, b = 4:6), class = "rcrd")
+  # Two fields: in a two-row frame the lengths agree, and row 1 had been
+  # given field `a` whole. In a three-row frame they do not.
+  for (n in 2:3) {
+    e <- expect_error(msgpack_encode(frame(n, rcrd)), class = "zumsgpack_unsupported_type",
+                      info = paste(n, "rows"))
+    expect_identical(e$status, "ZMP_ERR_UNSUPPORTED_TYPE")
+  }
+  # vctrs' own classes take the same path.
+  expect_error(msgpack_encode(frame(2, structure(list(a = 1:2, b = 3:4),
+                                                 class = c("vctrs_rcrd", "vctrs_vctr")))),
+               class = "zumsgpack_unsupported_type")
+  # Outside a data frame a classed list is its underlying list, as before.
+  expect_msgpack(list(rcrd), "91 82 a1 61 93 01 02 03 a1 62 93 04 05 06")
+  # A method that converts it makes it a column, row i its element i.
+  local_mocked_s3_method("as_msgpack", "rcrd", function(x, ...)
+    Map(function(a, b) list(a = a, b = b), unclass(x)$a, unclass(x)$b))
+  expect_msgpack(frame(3, rcrd)[c("r")],
+                 paste("93 81 a1 72 82 a1 61 01 a1 62 04 81 a1 72 82 a1 61 02 a1 62 05",
+                       "81 a1 72 82 a1 61 03 a1 62 06"))
+  # An unclassed or I() list column is a list column, one cell per row.
+  for (col in list(list(1L, "x"), I(list(1L, "x")))) {
+    expect_msgpack(frame(2, col)["r"], "92 81 a1 72 01 81 a1 72 a1 78")
+  }
+})
+
+test_that("a msgpack_bigint that is not character, or a data frame that is not a list, is refused (#60)", {
+  refused <- function(x, label) {
+    e <- expect_error(msgpack_encode(x), class = "zumsgpack_invalid_argument", info = label)
+    expect_identical(e$status, "ZMP_ERR_INVALID_VALUE", info = label)
+  }
+  for (b in list(structure(1, class = "msgpack_bigint"), structure(1L, class = "msgpack_bigint"),
+                 structure(TRUE, class = "msgpack_bigint"),
+                 structure(list("1"), class = "msgpack_bigint"))) {
+    refused(b, typeof(b))
+    refused(list(b), paste("in a list:", typeof(b)))
+    refused(structure(list(b = b), row.names = 1L, class = "data.frame"),
+            paste("a column:", typeof(b)))
+  }
+  for (d in list(structure(1:3, class = "data.frame"), structure("a", class = "data.frame"),
+                 structure(1:2, names = c("a", "b"), row.names = 1L, class = "data.frame"))) {
+    refused(d, typeof(d))
+    refused(list(d), paste("in a list:", typeof(d)))
+  }
+  # The constructors' shapes encode.
+  expect_msgpack(msgpack_bigint("1"), "01")
+  expect_msgpack(data.frame(a = 1L), "91 81 a1 61 01")
+})

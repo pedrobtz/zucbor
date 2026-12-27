@@ -446,6 +446,17 @@ element per row, row *i* its element *i* (2026-12-27, #54: an atomic
 column skipped the method, which a list column's cells and the same
 vector in a list took).
 
+A list column of a class the encoder does not know that no
+`as_msgpack()` method converted is `zumsgpack_unsupported_type`: a
+classed list, such as a vctrs record, holds fields, not rows. An
+unclassed or `I()` list column is a list column, one cell per row
+(2026-12-27, #52: in a frame with as many rows as fields, row *i* had
+been given field *i* whole). A `msgpack_bigint` that is not character,
+and an object classed `data.frame` that is not a list, are
+`zumsgpack_invalid_argument`, as the other value classes out of their
+constructor's form are (2026-12-27, #60: both had been written as their
+underlying type, the bigint's class ignored).
+
 ### 7.2 Known lossy conversions
 
 `zucbor` §7.4's table minus the rows for `undefined`, bignums and typed

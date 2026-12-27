@@ -675,6 +675,8 @@ static void check_fields(zmp_encoder *e, SEXP x, const char *first, const char *
     UNPROTECT(1);
 }
 
+#define BIGINT_NOT_TEXT "a msgpack_bigint must be character, as msgpack_bigint() makes it"
+
 /* x as it is, with no as_msgpack() call for x itself: an as_msgpack()
  * method's result comes here, so its class is not converted again, though
  * its elements are. */
@@ -703,6 +705,13 @@ void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
         zmp_put_ext(e, (int) t, RAW(data), (size_t) XLENGTH(data), depth);
         return;
     }
+    /* The other classes the encoder writes itself are read by their type:
+     * one on another type is not in its constructor's form (#60). */
+    if (zmp_is_class(x, "msgpack_bigint") && TYPEOF(x) != STRSXP)
+        zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, BIGINT_NOT_TEXT);
+    if (zmp_is_class(x, "data.frame") && TYPEOF(x) != VECSXP)
+        zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
+                        "a data frame must be a list of columns, as data.frame() makes it");
     if (zmp_is_class(x, "msgpack_map")) {
         check_fields(e, x, "keys", "values",
                      "a msgpack_map must be a list of keys and values, as msgpack_map() makes it");
@@ -789,11 +798,30 @@ void zmp_encode_converted(zmp_encoder *e, SEXP x, int depth)
 
 /* ---- the parts later stages fill ------------------------------------------------- */
 
+/* Whether x has a class besides "AsIs", which only marks a value as not to
+ * be unboxed. */
+static int has_class(SEXP x)
+{
+    if (!Rf_isObject(x))
+        return 0;
+    SEXP klass = Rf_getAttrib(x, R_ClassSymbol);
+    if (TYPEOF(klass) != STRSXP)
+        return 0;
+    for (R_xlen_t i = 0; i < XLENGTH(klass); i++)
+        if (strcmp(CHAR(STRING_ELT(klass, i)), "AsIs") != 0)
+            return 1;
+    return 0;
+}
+
 /* A column the data frame encoder can write row by row: an atomic vector
  * or a list, one element per row, and not something whose elements are
  * not rows -- a matrix, a data frame, POSIXlt (a list of fields), a
- * msgpack_map or msgpack_ext (#52). nr is the row names' count. */
-static void check_column(zmp_encoder *e, SEXP col, R_xlen_t nr)
+ * msgpack_map or msgpack_ext (#52), a list of a class no as_msgpack()
+ * method converted, such as a vctrs record (#52 again: a list's elements
+ * are its fields, and in a frame with as many rows as fields row i was
+ * given field i whole), or a msgpack_bigint that is not text (#60). nr is
+ * the row names' count; converted says whether as_msgpack() made col. */
+static void check_column(zmp_encoder *e, SEXP col, R_xlen_t nr, int converted)
 {
     switch (TYPEOF(col)) {
     case LGLSXP:
@@ -821,6 +849,12 @@ static void check_column(zmp_encoder *e, SEXP col, R_xlen_t nr)
     if (zmp_is_class(col, "msgpack_map") || zmp_is_class(col, "msgpack_ext"))
         zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
                         "a data frame column that is a msgpack_map or msgpack_ext has no MessagePack form");
+    if (zmp_is_class(col, "msgpack_bigint") && TYPEOF(col) != STRSXP)
+        zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE, BIGINT_NOT_TEXT);
+    if (TYPEOF(col) == VECSXP && !converted && has_class(col))
+        zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
+                        "a data frame column that is a classed list has no row-by-row form; "
+                        "give the class an as_msgpack() method, or unclass() the column");
     if (XLENGTH(col) != nr)
         zmp_fail_encode(e, ZMP_ERR_INVALID_VALUE,
                         "a data frame column's length is not the frame's number of rows");
@@ -850,7 +884,7 @@ void zmp_encode_data_frame(zmp_encoder *e, SEXP x, int depth)
     for (R_xlen_t j = 0; j < nc; j++) {
         int converted;
         SEXP col = PROTECT(zmp_convert(e, VECTOR_ELT(x, j), &converted));
-        check_column(e, col, nr);
+        check_column(e, col, nr, converted);
         SET_VECTOR_ELT(cols, j, col);
         UNPROTECT(1);
     }

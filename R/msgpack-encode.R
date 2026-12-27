@@ -30,7 +30,10 @@
 #' object whose class zumsgpack does not know goes through [as_msgpack()]
 #' first, so a method can say how to write it; without one it is written as
 #' its underlying type. A data frame column of such a class goes through it
-#' once, whole, and must come back with one element per row.
+#' once, whole, and must come back with one element per row; a list column
+#' of such a class that no method converts, such as a vctrs record, is
+#' refused, since its elements are its fields, not its rows (an unclassed
+#' or [I()] list column is a list column).
 #'
 #' Text is written as UTF-8, exactly. An ASCII string is written as it is;
 #' one marked UTF-8 must be valid UTF-8; one marked latin1 is translated as
@@ -51,9 +54,10 @@
 #' complex numbers, functions, environments, external pointers, S4 objects
 #' (one that extends a basic type included) that no [as_msgpack()] method
 #' converts, `POSIXlt` (convert with [as.POSIXct()]), and a data frame
-#' column that is itself a data frame, a matrix, `POSIXlt` or of a type
-#' with no row-by-row form, such as `NULL`, a function or a raw vector
-#' (a list column of data frames is fine). Names that are partly
+#' column that is itself a data frame, a matrix, `POSIXlt`, a list of a
+#' class no method converts, or of a type with no row-by-row form, such as
+#' `NULL`, a function or a raw vector (a list column of data frames is
+#' fine). Names that are partly
 #' missing, `NA` or empty are `zumsgpack_invalid_argument`, and two keys
 #' that encode identically are `zumsgpack_duplicate_key`.
 #'

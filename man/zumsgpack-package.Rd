@@ -4,9 +4,9 @@
 \name{zumsgpack-package}
 \alias{zumsgpack}
 \alias{zumsgpack-package}
-\title{zumsgpack: Deterministic and Secure 'MessagePack' Encoding and Decoding}
+\title{zumsgpack: Deterministic and Secure MessagePack Encoding and Decoding}
 \description{
-Encodes R values as 'MessagePack' (\url{https://msgpack.org}) and decodes 'MessagePack' into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. Timestamps convert to and from 'POSIXct', and extension types can be given meaning by user handlers.
+Encodes R values as MessagePack, the binary serialization format of Furuhashi (2013) "MessagePack specification" \url{https://github.com/msgpack/msgpack/blob/master/spec.md}, and decodes MessagePack into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. Timestamps convert to and from POSIXct, and extension types can be given meaning by user handlers.
 }
 \section{Scope}{
 

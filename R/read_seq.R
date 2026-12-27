@@ -54,10 +54,13 @@
 #'                                  list(tag = "b", n = 2L))), path)
 #' msgpack_read_seq(path)
 #'
-#' # One object at a time, in memory bounded by the largest.
-#' total <- 0
-#' msgpack_read_seq(path, each = function(x) total <<- total + x$n)
-#' total
+#' # One object at a time, in memory bounded by the largest; `each` adds to
+#' # a total kept in local(), not in the global environment.
+#' local({
+#'   total <- 0
+#'   msgpack_read_seq(path, each = function(x) total <<- total + x$n)
+#'   total
+#' })
 #' unlink(path)
 msgpack_read_seq <- function(file, ..., each = NULL, max_size = 64 * 1024^2) {
   call <- sys.call()

@@ -241,7 +241,7 @@ test_that("a time limit stops a long encode in each of its loops, with nothing r
   withr::local_language("en")
   # None of these runs R code inside the loop, so only the encoder's own
   # checks every 65,536 items can stop it. Each takes 0.15 to 0.4 s here.
-  set.seed(1)
+  withr::local_seed(1)
   n <- 6e5
   keys <- sample(sprintf("k%07d", seq_len(n)))
   expect_time_limit(msgpack_encode(runif(4e6)), "the element loop")

@@ -265,7 +265,7 @@ test_that("a msgpack_map or msgpack_ext of another shape is refused before it is
 })
 
 test_that("map order is the same whatever order the entries come in", {
-  set.seed(1)
+  withr::local_seed(1)
   keys <- c(letters, paste0(letters, letters), strrep("q", 40))
   for (i in 1:20) {
     k <- sample(keys)

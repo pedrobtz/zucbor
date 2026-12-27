@@ -336,7 +336,7 @@ test_that("failing and succeeding decodes interleave fifty times", {
 test_that("arrays of numbers decode as the lattice says, every head and nil mixed", {
   # Arrays whose every element is a number or nil take a direct path that
   # skips staging (roadmap Stage 7); it must agree with the general lattice.
-  set.seed(77)
+  withr::local_seed(77)
   heads <- list(
     function() as.raw(sample(0:127, 1)),                                    # positive fixint
     function() as.raw(sample(0xe0:0xff, 1)),                                # negative fixint

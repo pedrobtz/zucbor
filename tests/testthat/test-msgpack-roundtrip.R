@@ -44,7 +44,7 @@ test_that("R values that do not survive R -> MessagePack -> R are the documented
 })
 
 test_that("every encoding is repeatable and a fixed point of decode -> encode", {
-  set.seed(5005)
+  withr::local_seed(5005)
   gen <- function(depth) {
     k <- sample.int(if (depth > 3) 6 else 10, 1)
     switch(k,
@@ -72,7 +72,6 @@ test_that("every encoding is repeatable and a fixed point of decode -> encode", 
 })
 
 test_that("floats = \"shortest\" output is a fixed point with the same option", {
-  set.seed(7)
   x <- c(0.5, 0.1, 1e-10, 3.4e38, f32("3dcccccd"), NaN, Inf)
   for (v in x) {
     b <- msgpack_encode(v, floats = "shortest")

@@ -23,7 +23,7 @@ test_that("an empty or cut-short input is a parse error", {
 })
 
 test_that("every suite encoding with random bytes appended decodes as itself", {
-  set.seed(42)
+  withr::local_seed(42)
   s <- suite()
   ok <- vapply(s$hex, function(h) {
     b <- hex_raw(h)

@@ -12,7 +12,16 @@ Every class below inherits from \code{zumsgpack_error}.
 \describe{
 \item{\code{zumsgpack_invalid_argument}}{An argument was unusable: an input
 that is not a raw vector, a flag that is not \code{TRUE} or \code{FALSE}, or a
-limit that is not a positive whole number within its range.}
+limit that is not a positive whole number within its range, or is a
+classed one such as a bit64 \code{integer64}. When
+encoding, also a value in \code{x} that cannot be written as it is: names
+that are partly missing, \code{NA} or empty; a string that is not valid
+UTF-8, cannot be translated to UTF-8 exactly or is marked \code{"bytes"};
+a factor code with no level; a \code{msgpack_map}, \code{msgpack_ext},
+\code{msgpack_bigint} or data frame not in the form its constructor
+gives, such as a type -1 ext whose payload is not a timestamp, a
+\code{msgpack_bigint} that is not character or a data frame that is not
+a list; or a data frame column without one element per row.}
 \item{\code{zumsgpack_parse_error}}{The input is not well-formed
 MessagePack: it ends early (a head, a length or a count claims more
 bytes than there are), uses the reserved byte \code{0xc1}, or has bytes
@@ -24,7 +33,11 @@ payload is not 4, 8 or 12 bytes or whose nanoseconds exceed
 \item{\code{zumsgpack_duplicate_key}}{A map has the same key twice and
 \code{duplicate_keys = FALSE}. Keys are compared by value.}
 \item{\code{zumsgpack_unrepresentable}}{The input is valid but holds a value
-R cannot, such as a \code{str} containing U+0000.}
+R cannot, such as a \code{str} containing U+0000. When encoding, \code{x}
+holds a value MessagePack cannot: a \code{msgpack_bigint} outside -2^63 ..
+2^64 - 1, a time outside a timestamp's 64-bit seconds, or a string,
+raw vector, ext payload, array or map longer than 2^32 - 1. Running
+out of memory for the encoding is reported with this class too.}
 \item{\code{zumsgpack_unsupported_type}}{An R value with no MessagePack
 form was given to the encoder.}
 \item{\code{zumsgpack_handler_error}}{An extension handler raised an error.}
@@ -35,6 +48,8 @@ form was given to the encoder.}
 or file that cannot be opened, such as one that answers HTTP 404, or a
 connection whose read raises an error.}
 }
+
+A fault while encoding says so: its message starts "cannot encode \code{x}".
 
 A condition raised while checking input carries \code{offset}, the 0-based
 byte offset of the object at fault, and \code{status}, the name of the

@@ -1,13 +1,19 @@
-# Default decoding limits, design section 12. Every decode entry point takes
-# its defaults from here, so zumsgpack_info() reports what the decoder
-# enforces.
+# Default limits, design section 12, as zumsgpack_info() reports them. Each
+# entry point repeats them as literal defaults, which its usage section
+# shows; test-limits.R holds every one to this list, so zumsgpack_info()
+# reports what the decoders, readers and encoders enforce (#74).
 zmp_default_limits <- function() {
-  list(max_depth = 256L, max_size = 64 * 1024^2, max_items = 1e6, max_cells = 1e7)
+  list(
+    max_depth = 256L,
+    max_size = 64 * 1024^2,
+    max_items = 1e6,
+    max_cells = 1e7
+  )
 }
 
 #' Build information
 #'
-#' Reports the versions of the 'zufast' and 'zubin' headers the package was
+#' Reports the versions of the zufast and zubin headers the package was
 #' compiled against, the ceiling on nesting depth, and the default decoding
 #' limits.
 #'

@@ -42,6 +42,48 @@ test_that("big_integers chooses between bigint, double and an error", {
   expect_identical(dec("cf 00 20 00 00 00 00 00 00", big_integers = "error"), 2^53)
 })
 
+test_that("big_integers = \"double\" gives the nearest double, rounded once (#65)", {
+  # An int 64 as its two 32-bit halves, hi signed and lo unsigned. hi * 2^32
+  # is exact, so hi * 2^32 + lo is one IEEE addition of exact operands: the
+  # nearest double to the value, ties to even. The literals were checked
+  # against Python's float(int) on 2026-12-27.
+  cases <- list(
+    list("ff df ff ff ff ff ff ff", -2097153, 4294967295, -2^53),        # -2^53 - 1
+    list("ff df ff ff ff ff ff fe", -2097153, 4294967294, -(2^53 + 2)),  # -2^53 - 2
+    list("ff df ff ff ff ff ff fd", -2097153, 4294967293, -(2^53 + 4)),  # -2^53 - 3
+    list("ff df ff ff ff ff ff fa", -2097153, 4294967290, -(2^53 + 6)),  # -2^53 - 6
+    list("bf ff ff ff ff ff ff ff", -1073741825, 4294967295, -2^62),     # -2^62 - 1
+    list("80 00 00 00 00 00 00 01", -2147483648, 1, -2^63),              # -2^63 + 1
+    list("80 00 00 00 00 00 00 00", -2147483648, 0, -2^63)               # -2^63
+  )
+  # Random values below -2^53, whose oracle is the same addition.
+  withr::local_seed(65)
+  hi <- -(2097152 + sample.int(2147483648 - 2097152, 500))
+  lo <- floor(stats::runif(500, 0, 2^32))
+  be32 <- function(u) raw_hex(as.raw(c(u %/% 2^24, (u %/% 2^16) %% 256, (u %/% 2^8) %% 256,
+                                        u %% 256)))
+  for (i in seq_along(hi)) {
+    cases[[length(cases) + 1L]] <- list(paste(be32(hi[i] + 2^32), be32(lo[i])), hi[i], lo[i],
+                                        hi[i] * 2^32 + lo[i])
+  }
+  got <- want <- numeric()
+  for (k in cases) {
+    expect_identical(k[[2]] * 2^32 + k[[3]], k[[4]], info = k[[1]])
+    x <- hex_raw("d3", k[[1]])
+    got <- c(got, msgpack_decode(x, big_integers = "double"))
+    want <- c(want, k[[4]])
+    # In an array, beside a small integer, and in a data frame column.
+    expect_identical(msgpack_decode(c(hex_raw("93 01"), x, x), big_integers = "double"),
+                     c(1, k[[4]], k[[4]]), info = k[[1]])
+    expect_identical(msgpack_decode(c(hex_raw("91 81 a1 76"), x), big_integers = "double",
+                                    data_frame = TRUE), data.frame(v = k[[4]]), info = k[[1]])
+  }
+  expect_identical(got, want)
+  # The positive side was already rounded once.
+  expect_identical(dec("cf 00 20 00 00 00 00 00 01", big_integers = "double"), 2^53)
+  expect_identical(dec("cf 00 20 00 00 00 00 00 03", big_integers = "double"), 2^53 + 4)
+})
+
 test_that("floats decode exactly, float 32 widened", {
   expect_identical(dec("cb 3f f8 00 00 00 00 00 00"), 1.5)
   expect_identical(dec("ca 3d cc cc cd"), f32("3d cc cc cd"))
@@ -231,16 +273,26 @@ test_that("every suite case decodes to its value, in every encoding", {
   expect_gt(length(got), 200L)
 })
 
-test_that("integer types follow the head, not the suite's JSON", {
+test_that("integer types follow the head, not the suite's JSON (#86)", {
   # A float form of a whole number is still a double, an integer form an
   # integer: the head decides the kind (design section 6.2).
+  # An integer form is an integer when R's integer holds it (-2^31 is
+  # NA_integer_, so not), and a double beyond that up to 2^53 (#86).
   s <- suite()
   num <- s[s$type == "number", ]
+  checked <- 0L
   for (i in seq_len(nrow(num))) {
     b <- hex_raw(num$hex[i])
     v <- msgpack_decode(b)
-    if (b[1] %in% as.raw(c(0xca, 0xcb))) expect_type(v, "double")
+    n <- as.double(eval(str2lang(num$value[i])))
+    float <- b[1] %in% as.raw(c(0xca, 0xcb))
+    want <- if (float || abs(n) > .Machine$integer.max) "double" else "integer"
+    expect_type(v, want)
+    if (!float) expect_identical(as.double(v), n, info = num$hex[i])
+    checked <- checked + 1L
   }
+  expect_identical(checked, nrow(num))
+  expect_gt(checked, 100L)
 })
 
 test_that("arguments are checked", {
@@ -272,6 +324,7 @@ test_that("decoding is clean under gctorture", {
               "93 c2 cb 3f f8 00 00 00 00 00 00 90")
   plain <- lapply(inputs, function(h) dec(h))
   gctorture(TRUE)
+  withr::defer(gctorture(FALSE))
   tortured <- lapply(inputs, function(h) dec(h))
   failed <- tryCatch(dec("92 01 a1 00"), error = function(e) class(e)[1])
   gctorture(FALSE)
@@ -294,7 +347,7 @@ test_that("failing and succeeding decodes interleave fifty times", {
 test_that("arrays of numbers decode as the lattice says, every head and nil mixed", {
   # Arrays whose every element is a number or nil take a direct path that
   # skips staging (roadmap Stage 7); it must agree with the general lattice.
-  set.seed(77)
+  withr::local_seed(77)
   heads <- list(
     function() as.raw(sample(0:127, 1)),                                    # positive fixint
     function() as.raw(sample(0xe0:0xff, 1)),                                # negative fixint

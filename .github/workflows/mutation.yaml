@@ -6,7 +6,10 @@
 # input, guard input and limit boundary gets its known status and offset.
 # The build, the encoder and the R glue are loaded by R and can't be run by
 # mull-runner; their oracles are the R suite's. Reported, never gated: the
-# survivors want reading. Slow, so weekly and on dispatch only.
+# survivors want reading. Slow, so weekly and on dispatch only. A run that
+# reports no mutants only warns: r-actions' mutation.yml (v1.57.0) takes no
+# minimum count, so read the summary's total (189 in zmp_walk.c on
+# 2026-12-26) (#89).
 on:
   schedule:
     - cron: "28 7 * * 6"

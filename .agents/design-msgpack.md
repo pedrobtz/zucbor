@@ -198,6 +198,23 @@ Twelve functions and a generic, the `zucbor` surface minus
 beyond nil and the booleans) and with `cbor_tag()` replaced by
 `msgpack_ext()`.
 
+A `msgpack_bigint` is canonical decimal text with a class. The methods
+that split and join vectors keep it: `[`, `[[`, `as.list()`, `rep()` and
+`c()` (first argument a `msgpack_bigint`; the rest whole numbers,
+decimal text or `NULL`, anything else refused), so
+`msgpack_map(<msgpack_bigint>, values)` writes integer keys
+(2026-12-27, #58: `as.list()` had left plain character, written as
+`str`).
+Comparisons, and `sort()`, `range()` and the rest through `xtfrm()`, are
+exact, by sign, then length, then digits, by radix ordering, which is
+bytewise in every locale; arithmetic and the `Math` and other `Summary`
+functions are `zumsgpack_invalid_argument`, naming `as.double()`
+(2026-12-27, #67: exact comparison costs one radix sort, so it is offered
+rather than refused, while exact arithmetic would be a bignum library).
+A bit64 `integer64` is read through its `as.character()`, with no
+dependency on bit64 (2026-12-27, #66: its storage is a double holding the
+integer's bits).
+
 ### Decode arguments
 
 ```r
@@ -306,6 +323,14 @@ text-keyed maps into a data frame, columns in first-seen order, missing
 keys `NA`, each column through the lattice with the kinds its cells were
 built with, bounded by `max_cells` before allocation.
 
+`data_frame = TRUE` wins over `map_keys` and `simplify` for the maps
+that become rows: under `map_keys = "map"` an array of `str`-keyed maps
+is still a data frame, and under `simplify = "none"` one of list
+columns; both options still apply inside the cells. `[{}, {}]` is a
+data frame of two rows and no columns. (Recorded 2026-12-27, #94: the
+behaviour stands, since asking for a data frame is the more specific
+request; the docs had not said which option won.)
+
 ### 6.5 Differences from `zucbor`, in one place
 
 | | CBOR (`zucbor`) | MessagePack (`zumsgpack`) |
@@ -325,13 +350,29 @@ built with, bounded by `max_cells` before allocation.
 Everything not in this table is identical, and the two designs say so
 by cross-reference rather than by restating.
 
+The stream reader's rule on a fault is `zucbor`'s, since its #102: every
+complete object before a fault, the check's or the build's, or a
+handler's error, reaches `each` first, and the fault's offset counts from
+the start of the stream (2026-12-27, #46, #51: zumsgpack had drifted
+from it, so what `each` saw depended on how the stream was cut into
+reads).
+
+`R/zu_source.R`, the input resolver shared with `zucbor` and the other
+readers, differs in zumsgpack's copy in two places. A path is opened
+with `file(raw = TRUE)`, so its bytes are read as they are: a MessagePack
+sequence can start with a gzip, bzip2, xz, lzma or zstd magic number,
+which `file()` would otherwise decompress, and a caller who wants that
+passes `gzfile()` (2026-12-27, #62). A missing file is
+`zumsgpack_io_error`, as a URL that cannot be opened is, not an argument
+error (2026-12-27, #73).
+
 ## 7. R to MessagePack
 
 ### 7.1 The mapping
 
 | R | MessagePack |
 | --- | --- |
-| `NULL`, `NA` of any type | `nil` |
+| `NULL`, `NA` of a supported type | `nil` |
 | `TRUE`, `FALSE` | `true`, `false` |
 | `integer` | the smallest integer form |
 | `double`, whole, within −2^63 … 2^64−1, not `-0` | the smallest integer form |
@@ -348,17 +389,82 @@ by cross-reference rather than by restating.
 | `data.frame` | array of maps, one per row |
 
 `zucbor` §7.1 to §7.3 and §7.7 apply: a length-one atomic vector is a
-scalar unless `I()`-wrapped or `auto_unbox = FALSE`; partial names,
+scalar unless `I()`-wrapped or `auto_unbox = FALSE` (map keys excepted:
+a `msgpack_map`'s keys are always encoded as under `auto_unbox = TRUE`,
+as names are always single `str`s; 2026-12-27, #59: under `FALSE` the
+key `1L` became the array `[1]`, which no other key reads as, and
+collided with `I(1L)`); partial names,
 duplicate names and `NA` or empty names are refused; a class the
 encoder does not know goes through `as_msgpack()` once (§7.5 there);
 complex, functions, environments, external pointers, S4 and `POSIXlt`
-are `zumsgpack_unsupported_type`.
+are `zumsgpack_unsupported_type`. S4 is any object with the S4 bit that
+no `as_msgpack()` method converted, one that extends a basic type
+included (2026-12-27, #61: `contains = "numeric"` was written as its
+number, its slots dropped).
+
+Text is a string's UTF-8 bytes, exactly, or the string is refused as
+`zumsgpack_invalid_argument`; it is never an escape (2026-12-27, #55:
+`Rf_translateCharUTF8()` writes `<xx>` for a byte it cannot translate, so
+the bytes depended on the locale and a latin1 `"k\x81"` collided with the
+name `"k<81>"`). ASCII is written as it is; a UTF-8-marked string is
+validated; a latin1-marked one is translated as R reads latin1, as
+Windows-1252, from a table, its five unassigned bytes (0x81, 0x8d, 0x8f,
+0x90, 0x9d) refused; an unmarked one is validated in a UTF-8 session and
+translated by `Riconv` from the session's encoding otherwise, refused on
+any failure; a `"bytes"` one is refused. Names and factor levels take the
+same path. So an unmarked non-ASCII string's bytes depend on the
+session's encoding, as R's own reading of it does.
 
 Two things CBOR has and MessagePack lacks change the table: there is no
 bignum, so an `msgpack_bigint` outside 64 bits is
 `zumsgpack_unrepresentable` on encode rather than a tag; and there is no
 `Date` type, so a `Date` is a timestamp at midnight UTC and comes back as
-a `POSIXct`, a documented loss.
+a `POSIXct`, a documented loss. A fractional `Date` is the day `format()`
+prints, `floor()` of its value, at midnight UTC (2026-12-27, #56:
+`as.Date(0.5)` had been written at noon, a time no `Date` shows).
+
+A `msgpack_ext` of type −1 must hold a timestamp payload §6.1 accepts (4,
+8 or 12 bytes, nanoseconds below 10^9): `msgpack_ext()` refuses any other,
+and the encoder checks a hand-built one again, both as
+`zumsgpack_invalid_argument`. A valid layout that is not the smallest is
+written as given (2026-12-27, #57: the encoder must never write what its
+own decoder refuses).
+
+A `msgpack_map` or `msgpack_ext` is encoded only in the shape its
+constructor and the decoder build: a list of exactly two elements named
+`keys` and `values` (or `type` and `data`), in that order. Any other
+shape, swapped names included, is `zumsgpack_invalid_argument` before an
+element is read (2026-12-27, #60: the encoder read them by position, past
+the end of an empty one).
+
+A data frame's number of rows is its row names', and every column must
+have that many elements. A column that is itself a data frame (a tibble
+in a tibble, as `jsonlite::fromJSON()` gives nested records), a matrix,
+`POSIXlt`, a `msgpack_map` or `msgpack_ext`, or of a type with no
+row-by-row form (`NULL`, a function, raw, complex) is
+`zumsgpack_unsupported_type`; a list column of data frames is not, each
+cell being its own array of rows (2026-12-27, #52: the encoder read a
+nested frame's cell *i* as its column *i*, row 1 receiving column `a` of
+every row). Writing row *i* of a nested data frame as a map is a later
+feature.
+
+A data frame column of a class the encoder does not know goes through
+`as_msgpack()` once, whole, by the same test a value takes
+(`zmp_convert()`), and the result is held to the column rules above: one
+element per row, row *i* its element *i* (2026-12-27, #54: an atomic
+column skipped the method, which a list column's cells and the same
+vector in a list took).
+
+A list column of a class the encoder does not know that no
+`as_msgpack()` method converted is `zumsgpack_unsupported_type`: a
+classed list, such as a vctrs record, holds fields, not rows. An
+unclassed or `I()` list column is a list column, one cell per row
+(2026-12-27, #52: in a frame with as many rows as fields, row *i* had
+been given field *i* whole). A `msgpack_bigint` that is not character,
+and an object classed `data.frame` that is not a list, are
+`zumsgpack_invalid_argument`, as the other value classes out of their
+constructor's form are (2026-12-27, #60: both had been written as their
+underlying type, the bigint's class ignored).
 
 ### 7.2 Known lossy conversions
 
@@ -446,6 +552,57 @@ objects back to back with no framing, which MessagePack streams
 its largest object. There is no MessagePack equivalent of CBOR's
 self-describe tag, so a stream is identified by its caller.
 
+A fault stops the stream after `each` has seen every object before it,
+whichever block those arrived in. In stream mode the check stops at a
+fault with the plan of the complete objects before it; the build makes
+those objects and catches its own fault, or a handler's error, with
+`R_tryCatchError()`, returning the objects built before it with the
+fault (or the condition) and where the object at fault starts. R passes
+the objects to `each`, then raises the fault with the stream offset of
+the block added, or signals the handler's condition again. A build fault
+is then at its stream offset, as a check fault always was. (Decided
+2026-12-27, #46 and #51, as `zucbor`'s #102: a malformed object, an
+object over `max_size`, a build fault or a handler's error dropped the
+objects before it in the same block, and a build fault's offset counted
+from the block.)
+
+A read that finds no bytes on a connection whose read would have
+blocked (`isIncomplete()` is `TRUE`) is not the end of the input. Every
+reader waits and reads again: with `socketSelect()` on a socket, by
+polling on any other connection, for up to `getOption("timeout")` seconds
+without a byte, after which the read is `zumsgpack_io_error`. The input
+ends at a read that finds nothing and was not blocked. (Decided
+2026-12-27, #63, over refusing non-blocking connections: R opens
+`socketConnection()` non-blocking by default and has no accessor for a
+connection's blocking mode, so a refusal could only follow a read that
+found nothing, at a moment set by the peer's timing; waiting reads such a
+connection as a blocking one is read. Checked against a non-blocking
+loopback socket: every reader gets every object. A blocking socket whose
+own timeout expires returns no bytes with `isIncomplete()` `FALSE`, which
+no reader can tell from the end of the input; that is base R's.)
+
+`msgpack_read_seq(each =)` passes an object on once the read that
+completes it returns. A read asks for 65,536 bytes, or for as many as are
+held of an object not yet complete if that is more. A blocking
+connection's read returns when that many have arrived or the input has
+ended, so an object can wait for the bytes after it, and a peer that
+waits for an answer is not served promptly; a non-blocking connection's
+read returns what has arrived, so there each object is passed on soon
+after its last byte. A block size argument, for prompt delivery on a
+blocking connection, is a later feature. (Recorded 2026-12-27, #64: the
+documentation said "as soon as its last byte has arrived" for both.)
+
+The readers check every option first, with the user's call, before they
+open the input: `msgpack_read(con, simplify = "x")` leaves `con` where it
+was. An argument in a reader's `...` that is none of `msgpack_decode()`'s
+options is `zumsgpack_invalid_argument` with the user's call, since R
+would otherwise report it against an internal function. Every limit in a
+message is written with `format(scientific = FALSE)`. (Decided
+2026-12-27, #70: the readers without `each` read the whole input before
+checking, the stream reader took its call from `sys.call(-1L)` through
+`do.call()`, which also evaluated a language object passed as an option,
+and `scipen = -5` wrote `max_depth = 2e+00`.)
+
 ## 11. Errors
 
 `zucbor` §10 with the prefix changed: every condition inherits
@@ -468,6 +625,14 @@ enumerator, since there is no vendored library's table to map.
 (256, capped at 1023 by the build phase's recursion), `max_items` (1e6,
 per object, per top-level object in a stream), `max_cells` (1e7).
 Depth counts arrays, maps and exts (an ext is one level, as a tag is).
+A limit is a plain number: a classed one, such as a bit64 `integer64`
+(a double holding the integer's bits) or `I(10)`, is
+`zumsgpack_invalid_argument` on every entry point (2026-12-27, #66: an
+`integer64` limit was read through its bits: `msgpack_read_seq()` with
+`max_size = as.integer64(1e6)` returned no objects for a file of three).
+The encoder counts what it writes the same way, so a data frame is one
+level for its array and one more for its rows only when it has a row: a
+zero-row frame is `90`, as `list()` is (2026-12-27, #72).
 
 In a stream (`msgpack_read_seq(each =)`), `max_size` is per object too,
 and the check enforces it: the stream mode walks at most `max_size` bytes
@@ -486,7 +651,20 @@ Two MessagePack specifics:
   (the count is of pairs in the head, unlike CBOR's indefinite maps), so
   there is no odd-map guard.
 
-Interrupts every 65,536 items in both phases, as in `zucbor`.
+Interrupts every 65,536 items in both phases, as in `zucbor`, and in the
+encoder, which counts every element, list and map entry, data frame cell
+and step of a key sort (2026-12-27, #68: a 3e6-name list took over 3 s
+with no interrupt check).
+
+The `data_frame = TRUE` shape scan counts as the build for that: every
+row it reads and every object it skips is an item for the interrupt
+check (2026-12-27, #68). The scan skips each row's values to reach the
+next key, so a frame nested in a frame's cell is read once by each
+enclosing frame's scan: time grows with the number of nested frame
+levels, at most `max_depth / 2`, times the input. Making it linear would
+need the end and subtree size of every container recorded during the
+skip, more memory per container than the plan itself holds; it is left,
+and the scan is interruptible.
 
 ## 13. Memory model
 

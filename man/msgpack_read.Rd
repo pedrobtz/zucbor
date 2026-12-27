@@ -9,12 +9,14 @@ msgpack_read(file, ..., max_size = 64 * 1024^2)
 \arguments{
 \item{file}{A file path, a URL, or a connection.}
 
-\item{...}{Arguments passed on to \code{\link[=msgpack_decode]{msgpack_decode()}}.}
+\item{...}{Arguments passed on to \code{\link[=msgpack_decode]{msgpack_decode()}}. They are checked
+before the input is opened, and any other argument is
+\code{zumsgpack_invalid_argument}.}
 
 \item{max_size}{Largest input allowed, in bytes, or \code{Inf}.}
 }
 \value{
-As \code{\link[=msgpack_decode]{msgpack_decode()}}.
+The decoded value, as \code{\link[=msgpack_decode]{msgpack_decode()}} returns it.
 }
 \description{
 Reads the input and decodes it as \code{\link[=msgpack_decode]{msgpack_decode()}} would. At most
@@ -24,11 +26,21 @@ memory.
 }
 \details{
 A string with an \code{http}, \code{https}, \code{ftp}, \code{ftps} or \code{file} scheme is read
-with \code{\link[=url]{url()}}, any other string as a file path. A connection that is not
-open is opened in \code{"rb"} mode and closed afterwards; an open one must be
-binary, is read from its current position, and is left open. A URL or
-file that cannot be opened fails with \code{zumsgpack_io_error}, whose message
-gives the cause.
+with \code{\link[=url]{url()}}, any other string as a file path. A file's bytes are read as
+they are, never decompressed, whatever they start with; pass \code{\link[=gzfile]{gzfile()}}
+for a compressed file. A connection that is not open is opened in \code{"rb"}
+mode and closed afterwards; an open one must be binary, is read from its
+current position, and is left open. A URL or file that does not exist or
+cannot be opened fails with \code{zumsgpack_io_error}, whose message gives the
+cause.
+
+On a non-blocking connection, which \code{\link[=socketConnection]{socketConnection()}} opens by
+default, a read that finds no bytes yet is not the end of the input: it
+waits for more, and the input ends when the peer closes the connection.
+A peer silent for longer than \code{getOption("timeout")} seconds fails with
+\code{zumsgpack_io_error}. On a blocking connection, R reports a read that
+its own \code{timeout} ends as the end of the input, and the readers cannot
+tell the two apart (#99).
 }
 \examples{
 path <- tempfile(fileext = ".msgpack")

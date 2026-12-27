@@ -95,6 +95,23 @@ test_that("factors are their labels", {
   expect_msgpack(factor("a"), "a1 61")
 })
 
+test_that("a factor's NA level is nil, as its label is (#53)", {
+  f <- factor(c("a", NA), exclude = NULL)
+  expect_true(anyNA(levels(f)))
+  expect_msgpack(f, "92 a1 61 c0")
+  expect_identical(msgpack_encode(f), msgpack_encode(as.character(f)))
+  g <- addNA(factor(c("b", NA)))
+  expect_msgpack(g, "92 a1 62 c0")
+  expect_identical(msgpack_encode(g), msgpack_encode(as.character(g)))
+  # As a scalar, a named factor, a data frame column and a map key.
+  expect_msgpack(f[2], "c0")
+  expect_msgpack(stats::setNames(f, c("x", "y")), "82 a1 78 a1 61 a1 79 c0")
+  df <- data.frame(f = f)
+  expect_msgpack(df, "92 81 a1 66 a1 61 81 a1 66 c0")
+  expect_identical(msgpack_encode(df), msgpack_encode(data.frame(f = as.character(f))))
+  expect_msgpack(msgpack_map(list(f[2]), list(1L)), "81 c0 01")
+})
+
 test_that("msgpack_bigint is an integer within 64 bits, refused beyond", {
   expect_msgpack(msgpack_bigint("18446744073709551615"), "cf ff ff ff ff ff ff ff ff")
   expect_msgpack(msgpack_bigint("-9223372036854775808"), "d3 80 00 00 00 00 00 00 00")
@@ -117,6 +134,35 @@ test_that("msgpack_ext is fixext or the smallest ext", {
   expect_msgpack(msgpack_ext(-128, raw(17)), paste("c7 11 80", strrep("00", 17)))
   expect_identical(msgpack_encode(msgpack_ext(1, raw(256)))[1:4], hex_raw("c8 01 00 01"))
   expect_identical(msgpack_encode(msgpack_ext(1, raw(65536)))[1:6], hex_raw("c9 00 01 00 00 01"))
+})
+
+test_that("every head width is written at its limit and one past it (#88)", {
+  # The heads as Python's msgpack 1.1.1 reads them back: each encoding below
+  # decoded there to a value of the same length.
+  keys <- function(n) sprintf("k%05d", seq_len(n))
+  map <- function(n) stats::setNames(as.list(rep(1L, n)), keys(n))
+  cases <- list(
+    list(strrep("x", 31), "bf"), list(strrep("x", 32), "d9 20"),
+    list(strrep("x", 255), "d9 ff"), list(strrep("x", 256), "da 01 00"),
+    list(strrep("x", 65535), "da ff ff"), list(strrep("x", 65536), "db 00 01 00 00"),
+    list(raw(255), "c4 ff"), list(raw(256), "c5 01 00"),
+    list(raw(65535), "c5 ff ff"), list(raw(65536), "c6 00 01 00 00"),
+    list(rep(0L, 15), "9f"), list(rep(0L, 16), "dc 00 10"),
+    list(rep(0L, 65535), "dc ff ff"), list(rep(0L, 65536), "dd 00 01 00 00"),
+    list(map(15), "8f"), list(map(16), "de 00 10"),
+    list(map(65535), "de ff ff"), list(map(65536), "df 00 01 00 00"),
+    list(msgpack_ext(1, raw(16)), "d8 01"), list(msgpack_ext(1, raw(17)), "c7 11 01"),
+    list(msgpack_ext(1, raw(255)), "c7 ff 01"), list(msgpack_ext(1, raw(256)), "c8 01 00 01"),
+    list(msgpack_ext(1, raw(65535)), "c8 ff ff 01"),
+    list(msgpack_ext(1, raw(65536)), "c9 00 01 00 00 01"))
+  for (c in cases) {
+    b <- msgpack_encode(c[[1]])
+    head <- hex_raw(c[[2]])
+    expect_identical(raw_hex(b[seq_along(head)]), raw_hex(head), info = c[[2]])
+    # The whole encoding: the head, then exactly the payload or elements.
+    expect_true(msgpack_validate(b, max_items = Inf), info = c[[2]])
+    expect_identical(un_i(msgpack_decode(b, max_items = Inf)), c[[1]], info = c[[2]])
+  }
 })
 
 test_that("unnamed lists and vectors are arrays, with the smallest head", {
@@ -168,8 +214,58 @@ test_that("msgpack_map keys are sorted by their encoded bytes", {
   expect_msgpack(msgpack_map(), "80")
 })
 
+test_that("msgpack_map keys are encoded unboxed whatever auto_unbox says (#59)", {
+  m <- dec("81 01 a1 61")
+  expect_s3_class(m, "msgpack_map")
+  expect_msgpack(m, "81 01 a1 61")
+  expect_msgpack(m, "81 01 91 a1 61", auto_unbox = FALSE)
+  expect_msgpack(msgpack_map(list(1L, "a"), list(NULL, NULL)), "82 01 c0 a1 61 c0",
+                 auto_unbox = FALSE)
+  # A decoded msgpack_map re-encodes to its input at both settings: keys of
+  # every shape, nil values.
+  hex <- paste("87 01 c0 81 a1 61 01 c0 91 01 c0 91 91 01 c0 92 01 02 c0",
+               "c4 01 00 c0 d4 05 00 c0")
+  m <- dec(hex)
+  expect_s3_class(m, "msgpack_map")
+  for (unbox in c(TRUE, FALSE)) {
+    expect_identical(raw_hex(msgpack_encode(m, auto_unbox = unbox)), raw_hex(hex_raw(hex)),
+                     info = paste("auto_unbox =", unbox))
+  }
+})
+
+test_that("a msgpack_map or msgpack_ext of another shape is refused before it is read (#60)", {
+  map <- function(x) structure(x, class = "msgpack_map")
+  ext <- function(x) structure(x, class = "msgpack_ext")
+  bad <- list(
+    map(list()), map(list(keys = list(1L))),
+    map(list(keys = list(1L), values = list(2L), extra = "junk")),
+    map(list(list(1L), list(2L), "junk")), map(list(list(1L), list(2L))),
+    map(list(values = list(2L), keys = list(1L))), map(list(keys = list(1L), list(2L))),
+    map(list(keys = 1L, values = list(2L))), map(list(keys = list(1L, 2L), values = list(3L))),
+    map(1L), map("a"),
+    ext(list()), ext(list(type = 1L)), ext(list(type = 1L, data = raw(1), extra = 1)),
+    ext(list(data = raw(1), type = 1L)), ext(list(1L, raw(1))),
+    ext(list(type = "1", data = raw(1))), ext(list(type = 1:2, data = raw(1))),
+    ext(list(type = 1L, data = 1L)), ext(list(type = NA_integer_, data = raw(1))),
+    ext(list(type = 200L, data = raw(1))), ext(list(type = -129, data = raw(1))),
+    ext(list(type = 1.5, data = raw(1))), ext(1L))
+  local_mocked_s3_method("as_msgpack", "zmp_test_shape", function(x, ...) unclass(x)[[1]])
+  for (b in bad) {
+    label <- paste(deparse(unclass(b)), collapse = "")
+    for (x in list(b, list(b), list(k = b), structure(list(b), class = "zmp_test_shape"))) {
+      e <- expect_error(msgpack_encode(x), class = "zumsgpack_invalid_argument", info = label)
+      expect_identical(e$status, "ZMP_ERR_INVALID_VALUE", info = label)
+    }
+  }
+  # The constructors' own shapes, and the decoder's, are accepted.
+  expect_msgpack(map(list(keys = list(1L), values = list(2L))), "81 01 02")
+  expect_msgpack(ext(list(type = 5, data = raw(1))), "d4 05 00")
+  expect_identical(msgpack_encode(dec("81 01 02")), hex_raw("81 01 02"))
+  expect_identical(msgpack_encode(dec("d4 05 00")), hex_raw("d4 05 00"))
+})
+
 test_that("map order is the same whatever order the entries come in", {
-  set.seed(1)
+  withr::local_seed(1)
   keys <- c(letters, paste0(letters, letters), strrep("q", 40))
   for (i in 1:20) {
     k <- sample(keys)
@@ -184,6 +280,33 @@ test_that("values with no MessagePack form are refused", {
               quote(a + b), as.name("a"))
   for (b in bad) expect_error(msgpack_encode(b), class = "zumsgpack_unsupported_type")
   expect_error(msgpack_encode(list(a = list(b = 1i))), class = "zumsgpack_unsupported_type")
+})
+
+test_that("an S4 object that no as_msgpack() method converts is refused (#61)", {
+  where <- new.env()
+  money <- methods::setClass("zmpTestMoney", contains = "numeric",
+                             slots = c(cur = "character"), where = where)
+  bag <- methods::setClass("zmpTestBag", contains = "list", where = where)
+  label <- methods::setClass("zmpTestLabel", contains = "character", where = where)
+  plain <- methods::setClass("zmpTestPlain", slots = c(a = "numeric"), where = where)
+  withr::defer(for (cl in c("zmpTestMoney", "zmpTestBag", "zmpTestLabel", "zmpTestPlain"))
+    methods::removeClass(cl, where = where))
+  objects <- list(money(5, cur = "EUR"), bag(list(1, 2)), label("a"), plain(a = 1))
+  for (x in objects) {
+    expect_true(isS4(x))
+    for (v in list(x, list(x), list(a = x), msgpack_map(list(x), list(1L)))) {
+      e <- expect_error(msgpack_encode(v), class = "zumsgpack_unsupported_type", info = class(x))
+      expect_identical(e$status, "ZMP_ERR_UNSUPPORTED_TYPE")
+    }
+  }
+  # One with a method encodes as the method's result.
+  local_mocked_s3_method("as_msgpack", "zmpTestMoney",
+                         function(x, ...) list(amount = x@.Data, cur = x@cur))
+  expect_msgpack(money(5, cur = "EUR"), "82 a3 63 75 72 a3 45 55 52 a6 61 6d 6f 75 6e 74 05")
+  expect_msgpack(list(money(5, cur = "EUR")), "91 82 a3 63 75 72 a3 45 55 52 a6 61 6d 6f 75 6e 74 05")
+  # A method's result is not converted again: an S4 one is refused.
+  local_mocked_s3_method("as_msgpack", "zmpTestLabel", function(x, ...) money(1, cur = "x"))
+  expect_error(msgpack_encode(label("a")), class = "zumsgpack_unsupported_type")
 })
 
 test_that("the encoder never writes what the decoder refuses at the same max_depth", {
@@ -238,4 +361,12 @@ test_that("the cross-platform fixture is byte-identical", {
   got <- raw_hex(msgpack_encode(mixed_value()))
   expect_identical(got, paste(want, collapse = " "))
   expect_identical(msgpack_encode(mixed_value()), msgpack_encode(mixed_value()))
+})
+
+test_that("a pairlist as msgpack_encode_seq()'s x is refused in R (#69)", {
+  for (x in list(pairlist(1, 2), pairlist(a = 1))) {
+    e <- expect_error(msgpack_encode_seq(x), class = "zumsgpack_invalid_argument")
+    expect_identical(e$arg, "x")
+  }
+  expect_identical(msgpack_encode_seq(list(1, 2)), hex_raw("01 02"))
 })

@@ -25,7 +25,8 @@ are encoded one after another, as objects back to back.}
 
 \item{auto_unbox}{If \code{TRUE}, a length-one atomic vector is a single
 value; if \code{FALSE}, it is an array of one. Names used as map keys are
-always single strings.}
+always single strings, and a \code{\link[=msgpack_map]{msgpack_map()}}'s keys are always
+encoded as under \code{auto_unbox = TRUE}.}
 
 \item{max_depth}{Deepest nesting to write, counting arrays, maps and
 exts as \code{\link[=msgpack_decode]{msgpack_decode()}} does, so its output always decodes at the
@@ -46,7 +47,7 @@ objects give identical bytes in every session and on every platform.
 \section{R to MessagePack}{
 \tabular{ll}{
    R \tab MessagePack \cr
-   \code{NULL}, \code{NA} of any type \tab \code{nil} \cr
+   \code{NULL}, \code{NA} of a supported type \tab \code{nil} \cr
    \code{TRUE}, \code{FALSE} \tab \code{true}, \code{false} \cr
    \code{integer} \tab the smallest integer form \cr
    \code{double}, whole, within -2^63 .. 2^64 - 1, not \code{-0} \tab the smallest integer form \cr
@@ -55,7 +56,7 @@ objects give identical bytes in every session and on every platform.
    \code{raw} \tab one \code{bin}, whatever its length \cr
    \code{factor} \tab its labels, as \code{str} \cr
    \code{POSIXct} \tab ext -1, the smallest of the three timestamp layouts that holds it \cr
-   \code{Date} \tab ext -1 at midnight UTC \cr
+   \code{Date} \tab ext -1 at midnight UTC of its day \cr
    \code{msgpack_bigint} \tab the integer form if within -2^63 .. 2^64 - 1, else refused \cr
    \code{msgpack_map}, \code{msgpack_ext} \tab a map, an ext \cr
    unnamed list or vector \tab array \cr
@@ -67,19 +68,40 @@ objects give identical bytes in every session and on every platform.
 A length-one atomic vector is a single value, not an array, unless it is
 wrapped in \code{\link[=I]{I()}} or \code{auto_unbox = FALSE}. A matrix is a flat array in
 column-major order. A data frame is an array with one map per row, keyed
-by the column names; \code{NA} is \code{nil}, and row names are not written. An
+by the column names; \code{NA} is \code{nil}, and row names are not written,
+though they give the number of rows, which every column must match. An
 object whose class zumsgpack does not know goes through \code{\link[=as_msgpack]{as_msgpack()}}
 first, so a method can say how to write it; without one it is written as
-its underlying type.
+its underlying type. A data frame column of such a class goes through it
+once, whole, and must come back with one element per row; a list column
+of such a class that no method converts, such as a vctrs record, is
+refused, since its elements are its fields, not its rows (an unclassed
+or \code{\link[=I]{I()}} list column is a list column).
 
-Whole doubles become integers because R has no integer literal: \code{-7}
-written in R is a double, and as a float it would be a different value
-from the integer a protocol expects. So \code{1L} and \code{1} encode identically.
+Text is written as UTF-8, exactly. An ASCII string is written as it is;
+one marked UTF-8 must be valid UTF-8; one marked latin1 is translated as
+R reads latin1, as Windows-1252; an unmarked one is read in the
+session's encoding (\code{l10n_info()}), so mark it with \code{\link[=enc2utf8]{enc2utf8()}} for
+bytes that do not depend on the session. A string that cannot be written
+exactly is \code{zumsgpack_invalid_argument}: invalid UTF-8, a latin1 byte
+Windows-1252 has no character for (0x81, 0x8d, 0x8f, 0x90, 0x9d), an
+unmarked string the session's encoding cannot translate, or one marked
+\code{"bytes"}. The encoder never writes an escape such as R's \verb{<81>}. Names
+and factor levels follow the same rule.
+
+Whole doubles become integers because an R number is a double unless
+it is written with \code{L}: \code{-7} written in R is a double, and as a float it
+would be a different value from the integer a protocol expects. So \code{1L}
+and \code{1} encode identically.
 
 These have no MessagePack form and raise \code{zumsgpack_unsupported_type}:
-complex numbers, functions, environments, external pointers, S4 objects,
-\code{POSIXlt} (convert with \code{\link[=as.POSIXct]{as.POSIXct()}}) and a data frame column that is
-itself a matrix. Names that are partly
+complex numbers, functions, environments, external pointers, S4 objects
+(one that extends a basic type included) that no \code{\link[=as_msgpack]{as_msgpack()}} method
+converts, \code{POSIXlt} (convert with \code{\link[=as.POSIXct]{as.POSIXct()}}), and a data frame
+column that is itself a data frame, a matrix, \code{POSIXlt}, a list of a
+class no method converts, or of a type with no row-by-row form, such as
+\code{NULL}, a function or a raw vector (a list column of data frames is
+fine). Names that are partly
 missing, \code{NA} or empty are \code{zumsgpack_invalid_argument}, and two keys
 that encode identically are \code{zumsgpack_duplicate_key}.
 }
@@ -112,7 +134,8 @@ platforms, which a signature or a content hash over the bytes needs.
 
 Decoding what \code{msgpack_encode()} wrote gives back the value, except
 that: \code{NA} comes back as \code{NULL}, or \code{NA} of the vector's type; a whole
-double comes back as an integer; \code{list(1L)} and \code{1L} both encode as \code{1};
+double comes back as an integer; a list whose elements agree comes back
+as an atomic vector, \code{list(1L, 2L)} as \code{1:2} and \code{list(1L)} as \code{I(1L)};
 a \code{NaN} payload is not kept; a \verb{float 32} input re-encodes as \verb{float 64}
 unless \code{floats = "shortest"}; a factor comes back as its labels; a
 \code{Date} comes back as a \code{POSIXct} at midnight UTC; a \code{POSIXct} keeps its

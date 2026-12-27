@@ -66,13 +66,21 @@
 #' With `data_frame = TRUE`, an array of maps -- the usual way to send a
 #' table, one map per row -- becomes a data frame. Its columns are the
 #' union of the keys, in the order they are first seen; a key a row lacks
-#' is `NA`; and each column simplifies by the same rules as an array, so a
+#' is read as `nil`, so `NA` in an atomic column and `NULL` in a list
+#' column; and each column simplifies by the same rules as an array, so a
 #' column of mixed kinds is a list column. Row names are not kept, since
 #' the format has none. Rows that share no keys make a frame with as many
 #' columns as rows, quadratic in the input, so the number of cells is
 #' checked against `max_cells` before anything is allocated
 #' (`zumsgpack_cell_limit`). Arrays of any other shape decode as without
 #' the option, and so does an empty array.
+#'
+#' `data_frame = TRUE` takes precedence over the other options for the
+#' maps that become rows: with `map_keys = "map"` they still become a data
+#' frame, not a list of `msgpack_map`s, and with `simplify = "none"` a data
+#' frame whose every column is a list column. `map_keys` and `simplify`
+#' still apply to the values in the cells. An array of empty maps, such as
+#' `[{}, {}]`, is a data frame with as many rows and no columns.
 #'
 #' @param x A raw vector holding exactly one MessagePack object
 #'   (`msgpack_decode()`), or zero or more objects back to back
@@ -119,66 +127,178 @@
 #' ts <- as.raw(c(0xd6, 0xff, 0x5a, 0x4a, 0xf6, 0xa5))
 #' msgpack_decode(ts)
 #' msgpack_decode(ts, ext = "keep")
-msgpack_decode <- function(x, simplify = c("preserve", "none"),
-                           map_keys = c("auto", "map", "string"),
-                           ext = c("convert", "keep"),
-                           big_integers = c("bigint", "double", "error"),
-                           duplicate_keys = FALSE, max_depth = 256L,
-                           max_size = 64 * 1024^2, max_items = 1e6,
-                           ext_handlers = NULL, data_frame = FALSE,
-                           max_cells = 1e7) {
-  zmp_decode(x, zmp_mode[["one"]], simplify, map_keys, ext, big_integers,
-             duplicate_keys, max_depth, max_size, max_items, ext_handlers,
-             data_frame, max_cells, call = sys.call())
+msgpack_decode <- function(
+  x,
+  simplify = c("preserve", "none"),
+  map_keys = c("auto", "map", "string"),
+  ext = c("convert", "keep"),
+  big_integers = c("bigint", "double", "error"),
+  duplicate_keys = FALSE,
+  max_depth = 256L,
+  max_size = 64 * 1024^2,
+  max_items = 1e6,
+  ext_handlers = NULL,
+  data_frame = FALSE,
+  max_cells = 1e7
+) {
+  zmp_decode(
+    x,
+    zmp_mode[["one"]],
+    simplify,
+    map_keys,
+    ext,
+    big_integers,
+    duplicate_keys,
+    max_depth,
+    max_size,
+    max_items,
+    ext_handlers,
+    data_frame,
+    max_cells,
+    call = sys.call()
+  )
 }
 
 #' @rdname msgpack_decode
 #' @export
-msgpack_decode_seq <- function(x, simplify = c("preserve", "none"),
-                               map_keys = c("auto", "map", "string"),
-                               ext = c("convert", "keep"),
-                               big_integers = c("bigint", "double", "error"),
-                               duplicate_keys = FALSE, max_depth = 256L,
-                               max_size = 64 * 1024^2, max_items = 1e6,
-                               ext_handlers = NULL, data_frame = FALSE,
-                               max_cells = 1e7) {
-  zmp_decode(x, zmp_mode[["seq"]], simplify, map_keys, ext, big_integers,
-             duplicate_keys, max_depth, max_size, max_items, ext_handlers,
-             data_frame, max_cells, call = sys.call())
+msgpack_decode_seq <- function(
+  x,
+  simplify = c("preserve", "none"),
+  map_keys = c("auto", "map", "string"),
+  ext = c("convert", "keep"),
+  big_integers = c("bigint", "double", "error"),
+  duplicate_keys = FALSE,
+  max_depth = 256L,
+  max_size = 64 * 1024^2,
+  max_items = 1e6,
+  ext_handlers = NULL,
+  data_frame = FALSE,
+  max_cells = 1e7
+) {
+  zmp_decode(
+    x,
+    zmp_mode[["seq"]],
+    simplify,
+    map_keys,
+    ext,
+    big_integers,
+    duplicate_keys,
+    max_depth,
+    max_size,
+    max_items,
+    ext_handlers,
+    data_frame,
+    max_cells,
+    call = sys.call()
+  )
 }
 
-zmp_decode <- function(x, mode, simplify, map_keys, ext, big_integers,
-                       duplicate_keys, max_depth, max_size, max_items,
-                       ext_handlers, data_frame, max_cells, call) {
+zmp_decode <- function(
+  x,
+  mode,
+  simplify,
+  map_keys,
+  ext,
+  big_integers,
+  duplicate_keys,
+  max_depth,
+  max_size,
+  max_items,
+  ext_handlers,
+  data_frame,
+  max_cells,
+  call
+) {
   zmp_arg_raw(x, "x", call)
+  opts <- zmp_decode_options(
+    mode,
+    simplify,
+    map_keys,
+    ext,
+    big_integers,
+    duplicate_keys,
+    max_depth,
+    max_size,
+    max_items,
+    ext_handlers,
+    data_frame,
+    max_cells,
+    call
+  )
+  zmp_decode_with(x, opts, call)
+}
+
+# The decoding options, checked, as C takes them: the codes and the limits
+# (max_items, max_cells, max_size) of zmp_decode_raw(), and the handlers.
+# Every decoder and reader checks them here, a reader before it opens its
+# input (#70).
+zmp_decode_options <- function(
+  mode,
+  simplify,
+  map_keys,
+  ext,
+  big_integers,
+  duplicate_keys,
+  max_depth,
+  max_size,
+  max_items,
+  ext_handlers,
+  data_frame,
+  max_cells,
+  call
+) {
   simplify <- zmp_arg_choice(simplify, "simplify", c("preserve", "none"), call)
-  map_keys <- zmp_arg_choice(map_keys, "map_keys", c("auto", "map", "string"), call)
+  map_keys <- zmp_arg_choice(
+    map_keys,
+    "map_keys",
+    c("auto", "map", "string"),
+    call
+  )
   ext <- zmp_arg_choice(ext, "ext", c("convert", "keep"), call)
-  big_integers <- zmp_arg_choice(big_integers, "big_integers",
-                                 c("bigint", "double", "error"), call)
+  big_integers <- zmp_arg_choice(
+    big_integers,
+    "big_integers",
+    c("bigint", "double", "error"),
+    call
+  )
   zmp_arg_flag(duplicate_keys, "duplicate_keys", call)
   zmp_arg_flag(data_frame, "data_frame", call)
   zmp_arg_limits(max_depth, max_size, max_items, call)
   zmp_arg_limit(max_cells, "max_cells", 2^53, allow_inf = TRUE, call)
   handlers <- zmp_arg_handlers(ext_handlers, call)
-  if (length(x) > max_size) zmp_raise_fault(zmp_size_fault(max_size), call)
-  opts <- c(mode, duplicate_keys, max_depth, simplify, map_keys, big_integers, ext,
-            data_frame)
-  res <- .Call(zmp_decode_raw, x, as.integer(opts),
-               c(as.numeric(max_items), as.numeric(max_cells), as.numeric(max_size)),
-               call, handlers)
-  if (!is.null(res[[1L]])) zmp_raise_fault(res[[1L]], call)
-  if (mode == zmp_mode[["prefix"]]) list(value = res[[2L]], consumed = res[[3L]])
-  else res[[2L]]
+  list(
+    codes = as.integer(c(
+      mode,
+      duplicate_keys,
+      max_depth,
+      simplify,
+      map_keys,
+      big_integers,
+      ext,
+      data_frame
+    )),
+    limits = c(
+      as.numeric(max_items),
+      as.numeric(max_cells),
+      as.numeric(max_size)
+    ),
+    handlers = handlers
+  )
 }
 
-# The 0-based code of a choice, the way C reads it. The default is the whole
-# choice vector, as with match.arg(); anything else must be one of them.
-zmp_arg_choice <- function(x, arg, choices, call = NULL) {
-  if (identical(x, choices)) return(0L)
-  if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% choices) {
-    zmp_invalid_argument(arg, sprintf("`%s` must be one of %s.", arg,
-                                      paste0('"', choices, '"', collapse = ", ")), call)
+# Decodes the whole of x with options zmp_decode_options() has checked.
+zmp_decode_with <- function(x, opts, call) {
+  max_size <- opts$limits[[3L]]
+  if (length(x) > max_size) {
+    zmp_raise_fault(zmp_size_fault(max_size), call)
   }
-  match(x, choices) - 1L
+  res <- .Call(zmp_decode_raw, x, opts$codes, opts$limits, call, opts$handlers)
+  if (!is.null(res[[1L]])) {
+    zmp_raise_fault(res[[1L]], call)
+  }
+  if (opts$codes[[1L]] == zmp_mode[["prefix"]]) {
+    list(value = res[[2L]], consumed = res[[3L]])
+  } else {
+    res[[2L]]
+  }
 }

@@ -74,3 +74,42 @@ test_that("the suite's decodings agree with the canonical form of its values", {
     expect_identical(canon_decode(hex_raw(s$hex[i])), want, info = s$hex[i])
   }
 })
+
+test_that("Python reads the encoder's golden fixtures as zumsgpack does (#83)", {
+  g <- golden_decodings()
+  whole <- g[g$key == "", ]
+  expect_identical(whole$file, c("encode-stage3.hex", "encode-stage4.hex"))
+  for (i in seq_len(nrow(whole))) {
+    bytes <- hex_raw(paste(readLines(test_path("fixtures", whole$file[i])), collapse = " "))
+    expect_identical(canon_decode(bytes), whole$canon[i], info = whole$file[i])
+  }
+})
+
+test_that("Python reads in the golden fixtures the R values they encode (#83)", {
+  # The oracle that is not zumsgpack: Python's reading of the checked-in
+  # bytes against canon_r() of the value, design section 7.1 written in R.
+  # msgpack_map() keys are sorted by their encoded bytes, which canon_r()
+  # leaves to the decoder agreement above.
+  local_mocked_s3_method("as_msgpack", "zmp_test_point", function(x, ...)
+    msgpack_ext(7, as.raw(c(unclass(x)$a, 2L))))
+  g <- golden_decodings()
+  values <- list("encode-stage3.hex" = mixed_value(), "encode-stage4.hex" = mixed_value_4())
+  compared <- 0L
+  for (f in names(values)) {
+    v <- values[[f]]
+    rows <- g[g$file == f & g$key != "", ]
+    # The top-level map's keys, in the order of their encoded bytes.
+    expect_identical(rows$key, names(v)[order(vapply(names(v), encoded_str_hex, ""),
+                                              method = "radix")], info = f)
+    for (k in rows$key) {
+      x <- v[[k]]
+      if (inherits(x, "zmp_test_point")) x <- as_msgpack(x)
+      want <- canon_r(x)
+      if (is.na(want)) next
+      expect_identical(rows$canon[rows$key == k], want, info = paste(f, k))
+      compared <- compared + 1L
+    }
+  }
+  # Every entry but mixed_value()$map.
+  expect_identical(compared, length(mixed_value()) - 1L + length(mixed_value_4()))
+})

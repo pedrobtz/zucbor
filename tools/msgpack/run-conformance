@@ -2,7 +2,9 @@
 # Third-party conformance (design section 15, roadmap Stage 6):
 #
 #   1. the committed fixtures equal a fresh regeneration from their pinned
-#      sources (tools/update-fixtures, which runs tools/make-fixtures.py);
+#      sources (tools/update-fixtures, which runs tools/make-fixtures.py),
+#      and Python's recorded reading of the encoder's golden fixtures equals
+#      a fresh one (tools/decode-golden.py, #83);
 #   2. the oracle -- Python's msgpack -- agrees with zumsgpack on every
 #      object of the suite, of Python's fixtures, and of zumsgpack's own
 #      encoding of every section 7.1 row, with any difference attributed by
@@ -19,7 +21,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 echo "==> regenerating the fixtures"
 PYTHON="$PYTHON" Rscript tools/update-fixtures "$WORK/fixtures" >/dev/null
-for f in msgpack-test-suite.tsv msgpack-test-suite-LICENSE python-msgpack.tsv MANIFEST.tsv; do
+for f in msgpack-test-suite.tsv msgpack-test-suite-LICENSE python-msgpack.tsv \
+         encode-golden-python.tsv MANIFEST.tsv; do
   if ! cmp -s "$WORK/fixtures/$f" "tests/testthat/fixtures/$f"; then
     echo "FAIL: tests/testthat/fixtures/$f differs from its regeneration" >&2
     diff "$WORK/fixtures/$f" "tests/testthat/fixtures/$f" | head -20 >&2 || true

@@ -71,7 +71,10 @@ typedef struct {
 } zmp_plan;
 
 /* Runs the whole check phase over buf. Returns 0 and fills plan (which may
- * be NULL), or returns 1 and fills fault. Never raises. */
+ * be NULL), or returns 1 and fills fault: a fault in the input is never
+ * raised. In the package, R can still unwind out of it from zmp_scratch()
+ * (R_alloc() out of memory) and zmp_interrupt_check() (an interrupt); the
+ * standalone build has neither. */
 int zmp_check(const uint8_t *buf, size_t len, const zmp_check_opts *opt,
               zmp_plan *plan, zmp_fault *fault);
 
@@ -99,5 +102,8 @@ int zmp_check(const uint8_t *buf, size_t len, const zmp_check_opts *opt,
 /* zmp_status.c: every status a fault can carry, for R's class map. */
 size_t zmp_status_count(void);
 const char *zmp_status_at(size_t i);
+
+/* zmp_walk.c: map key comparisons so far, for the test of the sort's cost. */
+size_t zmp_key_compares(void);
 
 #endif

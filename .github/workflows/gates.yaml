@@ -14,6 +14,10 @@
 #     no network    no test opens a connection
 #     seeds         tools/fuzz-seeds.py and tools/fuzz-seeds.R write the
 #                   same seeds
+#     shuffled      the suite in a random order, its seed printed (#79):
+#                   R CMD check runs it in file order only, so a test that
+#                   leans on another's state or on a top-level helper
+#                   (#47) passes there and fails here
 #   check-phase on the R-free C:
 #     standalone    the check phase builds with no R headers and is clean
 #                   under ASan and UBSan over every seed in every mode
@@ -61,7 +65,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    name: symbols, conformance, no network, seeds
+    name: symbols, conformance, no network, seeds, shuffled
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,7 +77,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"hard"'
-          extra-packages: any::jsonlite
+          extra-packages: any::jsonlite, any::testthat, any::withr
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -93,6 +97,17 @@ jobs:
         run: tools/check-no-network
       - name: The seed generators agree
         run: tools/check-seeds
+      # Replay a failing order locally with the seed it prints:
+      # Rscript -e 'set.seed(<seed>); devtools::test(shuffle = TRUE)'.
+      - name: The suite, shuffled
+        env:
+          # As devtools::test() does, so skip_on_cran() tests run too.
+          NOT_CRAN: "true"
+        run: |
+          seed=$(( (RANDOM << 15) | RANDOM ))
+          echo "Shuffle seed: $seed"
+          echo "Shuffle seed: \`$seed\`" >> "$GITHUB_STEP_SUMMARY"
+          Rscript -e "set.seed($seed); testthat::test_dir('tests/testthat', package = 'zumsgpack', load_package = 'installed', shuffle = TRUE, stop_on_failure = TRUE)"
 
   check-phase:
     needs: changes
@@ -112,12 +127,14 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"hard"'
+      # No `|| true` on libFuzzer's package: the canary cannot run without
+      # it, and this step is the one that should say so (#96).
       - name: Install clang with libFuzzer
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q clang
           v=$(clang -dumpversion | cut -d. -f1)
-          sudo apt-get install -y -q "libclang-rt-$v-dev" || true
+          sudo apt-get install -y -q "libclang-rt-$v-dev"
       - name: Standalone build, sanitized, over every seed
         env:
           CC: clang

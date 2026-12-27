@@ -23,6 +23,7 @@
 SEXP zmp_build_info(void);
 SEXP zmp_status_names(void);
 SEXP zmp_head_table(void);
+SEXP zmp_key_compare_count(void);
 SEXP zmp_check_raw(SEXP x, SEXP mode, SEXP duplicate_keys, SEXP max_depth,
                    SEXP max_items);
 SEXP zmp_decode_raw(SEXP x, SEXP opts, SEXP limits, SEXP call, SEXP handlers);

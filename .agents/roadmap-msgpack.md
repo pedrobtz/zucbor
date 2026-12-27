@@ -388,7 +388,8 @@ chunks, the odd-map guard, tag-content rules, half floats, simple values,
   read, not refused (§18 Q2, closed here as recommended).
 - **The value classes**: `msgpack_map()`, `msgpack_ext()`,
   `msgpack_bigint()` constructors that validate their input;
-  `print`/`format`/`as.character`/`length`; `as.numeric.msgpack_bigint`.
+  `print`/`format`/`as.character`/`length`; `as.numeric.msgpack_bigint`
+  (removed in Stage 13: S3 dispatch calls `as.double()`, #95).
 - **Export `msgpack_decode()`, `msgpack_decode_seq()`, and
   `msgpack_read()`** over a bounded `readBin()` loop that reads at most
   `max_size + 1` bytes (§10). The source helper is `zucbor`'s
@@ -1187,8 +1188,9 @@ gap it names is closed or deferred with a reason.
   encoder's bound at the largest double below 2^63.
 - **#38, #39, #43 and #44 are deferred**, in the table at the end.
 
-The 29 surviving mutants, all in `zmp_walk.c`, and why each changes
-nothing the driver can see:
+The 29 surviving mutants, all in `zmp_walk.c`: 28 that change nothing
+the driver can see, and why, and one, after the table, that is not
+equivalent:
 
 <!-- markdownlint-disable MD013 -->
 | Line:column | Mutant | Why it is equivalent |
@@ -1207,12 +1209,21 @@ nothing the driver can see:
 | 352:38 | `<` to `<=` | At `remaining == 65,536` both arms are equal |
 | 357:18 | `<` to `>=` | Turns the scalar fast path off; the general loop makes the same checks |
 | 357:32 | `<` to `>=` | The same |
-| 357:32 | `<` to `<=` | Reads one byte past the input, then breaks on `len - pos < hlen`; only a sanitizer would see it, and Mull runs none |
 | 359:26 | `>` to `>=` | `float 64` leaves the fast path for the general loop |
 | 359:51 | `<` to `<=` | A scalar that ends the input leaves the fast path for the general loop |
 | 369:15 | `<` to `<=` | One block per call to the fast path; the general loop goes on from there |
 | 503:40 | `>` to `>=` | At `len - start == max_size` the cap is the input's end either way |
 <!-- markdownlint-enable MD013 -->
+
+357:32, `<` to `<=`, left the table on 2026-12-27 (#78). It reads one
+byte past the input, which the replays hid in their buffers' slack: the
+standalone probe and the replay driver now hand each input over in a
+`malloc()` of exactly its size, and the seeds `93 cc 01 02` and
+`92 cd 00 01 02` end a scalar run at the input's last byte. With the
+mutant, `tools/run-standalone` and `tools/run-fuzz --replay` both fail
+on an ASan heap-buffer-overflow in `scalar_run()`. Mull still reports it
+surviving: `fuzz/mutation_check.c` pads its copies with `0xc1`, and runs
+no sanitizer.
 
 ---
 
@@ -1342,6 +1353,19 @@ README.
 | A coverage-guided fuzz target for the build phase (#39) | The build sees only input the check accepted, and `embed-r` would link R into the target and turn LeakSanitizer off for R's heap | A build-phase defect on accepted input, or an r-actions fuzz runner with R that keeps LeakSanitizer |
 | The `INT_MAX`-byte `str` straddle on decode (#43) | About 4 GiB at peak, so it needs a scheduled heavy job; the default `max_size` of 64 MiB keeps every call far from it | A heavy-test job in CI |
 | The 2^32 - 1 length and count straddles on encode (#44) | Each case is gigabytes of R vector except perhaps an ALTREP sequence, so it also needs the heavy job | The same heavy-test job |
+| Timestamp map keys compared by instant (#93) | Stage 1 compares ext keys by type and payload, the one rule every ext type can use; comparing type -1 by instant ties the check phase to the timestamp decoding, and `zucbor`'s tag 1 rule would have to move with it | A protocol that writes one instant in two widths as keys, or `zucbor` changing its rule |
+| A linear `data_frame = TRUE` shape scan (#68) | Each level re-reads the arrays inside it; remembering each array's shape costs about 16 bytes a container, and the scan now checks for interrupts and stays within `max_size` and `max_depth` (design §12) | A user decoding deeply nested frames near the size limit |
+| Offsets in the size-limit message and in `zumsgpack_handler_error` (#95) | Each names the limit or the handler, which is what a caller acts on; an offset means carrying the stream position down two more paths | A caller who resynchronises a stream after either |
+| The duplicate-key offset of the first repeat (#95) | The offset reported is a repeated key of the right map, found in sorted order, not always the first in the input | A caller who edits the input at that offset |
+| `msgpack_annotate()`'s memory, about 285 bytes a line (#95) | It is a debugging aid for messages people read, bounded by `max_size` | Annotating inputs of many megabytes |
+| Freeing a failed encode's buffers at once (#95) | They are finalized external pointers, freed at the next collection, which is what makes an unwind leak nothing (design §13) | Memory pressure from repeated failing encodes |
+| `length()` of a `msgpack_map` as base R's functions expect (#95) | It counts entries, as `print()` does; `rev()`, `lengths()` and `for` over a map, and the flattened printing of map and ext cells in a data frame, are not documented uses | A method set for maps, with the first consumer |
+| C clean-ups with no behaviour change (#95) | `zmp_build_ext()`'s unused `at`, the compact row-names branch, duplicate-key details no message shows, implementation-defined narrowing in `zmp_head.h` (two's complement on every supported compiler) and no `R_CheckStack()` (recursion is capped at 1,023 levels): each edit touches PROTECT-sensitive code for nothing a user sees | The next change to those functions |
+| Telling a blocking socket's timeout from the end of the input (#99) | R reports both as a read of no bytes with `isIncomplete()` `FALSE`; the readers say so, and a non-blocking connection, `socketConnection()`'s default, is read correctly since #63 | A way in base R to tell the two apart |
+| One reader for `msgpack_read()` and `msgpack_read_seq()` (#97) | The open-and-read code and the option checks are kept twice, each copy tested; an interrupt between `open()` and `on.exit()` can leak a connection | The next change to either reader |
+| `tools/check-no-network` reading URLs, not call names (#96) | A URL in a reader's argument passes it; telling one apart needs a parser, not a grep | A test that reaches the network |
+| Four wall-clock assertions (#96) | Each has ten times its CI duration as headroom | One of them failing on a slow runner |
+| Floors on gctorture's test count and mutation's mutant count (#89, #96) | r-actions' `gctorture.yml` and `mutation.yml` have no such input; a run with no tests or no mutants only warns | Those inputs in r-actions |
 <!-- markdownlint-enable MD013 -->
 
 ## Not planned

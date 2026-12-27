@@ -45,9 +45,9 @@ test_that("a handler that decodes again sees its own limits", {
                    list(1L, list(2L, I(3L))))
 })
 
-test_that("a handler that returns something huge is fine", {
+test_that("a handler that returns something huge is fine (#86)", {
   h <- list("5" = function(data) seq_len(1e6))
-  expect_length(dec("91 d4 05 00", ext_handlers = h)[[1]], 1e6)
+  expect_identical(dec("91 d4 05 00", ext_handlers = h), list(seq_len(1e6)))
 })
 
 test_that("ext_handlers is checked", {
@@ -63,8 +63,8 @@ test_that("ext_handlers is checked", {
 })
 
 test_that("as_msgpack() methods teach the encoder a class", {
-  registerS3method("as_msgpack", "zmp_test_uuid", function(x, ...)
-    msgpack_ext(37, unclass(x)), envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_uuid", function(x, ...)
+    msgpack_ext(37, unclass(x)))
   u <- structure(as.raw(1:16), class = "zmp_test_uuid")
   expect_msgpack(u, paste("d8 25", raw_hex(as.raw(1:16))))
   expect_msgpack(list(id = u), paste("81 a2 69 64 d8 25", raw_hex(as.raw(1:16))))
@@ -81,55 +81,71 @@ test_that("a class without a method is encoded as its underlying type", {
 })
 
 test_that("a method's result is not converted again, but its elements are", {
-  registerS3method("as_msgpack", "zmp_test_wrap", function(x, ...)
-    list(inner = structure(1L, class = "zmp_test_leaf")), envir = asNamespace("zumsgpack"))
-  registerS3method("as_msgpack", "zmp_test_leaf", function(x, ...) "leaf",
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_wrap", function(x, ...)
+    list(inner = structure(1L, class = "zmp_test_leaf")))
+  local_mocked_s3_method("as_msgpack", "zmp_test_leaf", function(x, ...) "leaf")
   expect_msgpack(structure(list(), class = "zmp_test_wrap"), "81 a5 69 6e 6e 65 72 a4 6c 65 61 66")
 })
 
 test_that("a method returning its own class is an error, and a method's error propagates", {
-  registerS3method("as_msgpack", "zmp_test_same", function(x, ...)
-    structure(unclass(x)[1], class = class(x)),
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_same", function(x, ...)
+    structure(unclass(x)[1], class = class(x)))
   expect_error(msgpack_encode(structure(1:2, class = "zmp_test_same")),
                class = "zumsgpack_unsupported_type")
-  registerS3method("as_msgpack", "zmp_test_fails", function(x, ...) stop("no way"),
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_fails", function(x, ...) stop("no way"))
   e <- expect_error(msgpack_encode(list(structure(1, class = "zmp_test_fails"))), "no way")
   expect_false(inherits(e, "zumsgpack_error"))
 })
 
 test_that("a method on a map key runs exactly once", {
   n <- 0L
-  registerS3method("as_msgpack", "zmp_test_count", function(x, ...) { n <<- n + 1L; 1L },
-                   envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_count", function(x, ...) { n <<- n + 1L; 1L })
   m <- msgpack_map(list(structure(0, class = "zmp_test_count")), list("v"))
   expect_msgpack(m, "81 01 a1 76")
   expect_identical(n, 1L)
 })
 
 test_that("the second cross-platform fixture is byte-identical", {
-  registerS3method("as_msgpack", "zmp_test_point", function(x, ...)
-    msgpack_ext(7, as.raw(c(unclass(x)$a, 2L))), envir = asNamespace("zumsgpack"))
+  local_mocked_s3_method("as_msgpack", "zmp_test_point", function(x, ...)
+    msgpack_ext(7, as.raw(c(unclass(x)$a, 2L))))
   want <- readLines(test_path("fixtures", "encode-stage4.hex"))
   expect_identical(raw_hex(msgpack_encode(mixed_value_4())), paste(want, collapse = " "))
   # Stage 3's fixture is unchanged (test-encode.R checks its bytes).
 })
 
-test_that("an interrupt while handlers run unwinds, and the input then decodes", {
+test_that("an interrupt while handlers are in use unwinds, and the input then decodes (#85)", {
   skip_heavy()
-  n <- 1e5
-  x <- c(hex_raw("dd"), as.raw(c(n %/% 16777216, (n %/% 65536) %% 256, (n %/% 256) %% 256, n %% 256)),
-         rep(hex_raw("d4 05 01"), n))
-  h <- list("5" = function(data) as.integer(data) + 1L)
-  interrupted <- tryCatch({
-    setTimeLimit(elapsed = 0.01, transient = TRUE)
-    msgpack_decode(x, max_items = Inf, ext_handlers = h)
-    FALSE
-  }, error = function(e) TRUE, finally = setTimeLimit())
-  expect_true(interrupted)
-  v <- msgpack_decode(x, max_items = Inf, ext_handlers = h)
-  expect_length(v, n)
-  expect_identical(v[[n]], 2L)
+  withr::local_language("en")
+  # A handled ext first and last, around 1.5 million empty maps: the
+  # handler is the only R code, and it runs twice, so it is the C checks
+  # that must stop the decode between the two, with the first handler's
+  # value held.
+  n <- 1.5e6
+  x <- empty_maps(n + 2)
+  x <- c(x[1:5], hex_raw("d4 05 01"), x[-(1:7)], hex_raw("d4 05 02"))
+  calls <- 0L
+  h <- list("5" = function(data) {
+    calls <<- calls + 1L
+    as.integer(data) + 1L
+  })
+  run <- function() msgpack_decode(x, max_items = Inf, max_size = Inf, ext_handlers = h)
+  expect_stopped_in_c(run, "decode with handlers")
+  calls <- 0L
+  v <- run()
+  expect_identical(calls, 2L)
+  expect_length(v, n + 2)
+  expect_identical(v[c(1, n + 2)], list(2L, 3L))
+})
+
+test_that("a pairlist as ext_handlers is refused in R on every decode route (#69)", {
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(hex_raw("d4 05 00"), path)
+  routes <- entry_routes("ext_handlers", path, bytes = hex_raw("d4 05 00"))
+  for (route in names(routes)) {
+    e <- expect_error(routes[[route]](pairlist("5" = function(d) 1L)),
+                      class = "zumsgpack_invalid_argument", info = route)
+    expect_identical(e$arg, "ext_handlers", info = route)
+    # The same handler as a list runs.
+    expect_no_error(routes[[route]](list("5" = function(d) 1L)))
+  }
 })

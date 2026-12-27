@@ -22,7 +22,10 @@ zmp_hostile <- function() {
     "c9 ff ff ff ff 01", "c1", "91 c1", "c7 05 ff 01 02 03 04 05",
     "d7 ff ee 6b 28 00 00 00 00 00", "c7 0c ff 3b 9a ca 00 00 00 00 00 00 00 00 00",
     "83 01 c0 cc 01 c0 cd 00 01 c0", "82 ca 3f 80 00 00 c0 cb 3f f0 00 00 00 00 00 00 c0",
-    "a2 c0 80", "a3 ed a0 80", "a4 f4 90 80 80", "c0 c0", "81 82 01 c0 01 c0 c0"
+    "a2 c0 80", "a3 ed a0 80", "a4 f4 90 80 80", "c0 c0", "81 82 01 c0 01 c0 c0",
+    # A run of scalars that ends at the input's last byte, inside its
+    # array and at its end (#78).
+    "93 cc 01 02", "92 cd 00 01 02"
   ), zmp_seed_hex),
   list(c(rep(as.raw(0x91), 1e6), as.raw(0xc0)),
        c(rep(as.raw(0x81), 2000), rep(as.raw(0xc0), 2001)),

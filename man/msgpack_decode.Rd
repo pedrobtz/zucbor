@@ -156,13 +156,21 @@ limits. \code{\link[=as_msgpack]{as_msgpack()}} is the encoding half.
 With \code{data_frame = TRUE}, an array of maps -- the usual way to send a
 table, one map per row -- becomes a data frame. Its columns are the
 union of the keys, in the order they are first seen; a key a row lacks
-is \code{NA}; and each column simplifies by the same rules as an array, so a
+is read as \code{nil}, so \code{NA} in an atomic column and \code{NULL} in a list
+column; and each column simplifies by the same rules as an array, so a
 column of mixed kinds is a list column. Row names are not kept, since
 the format has none. Rows that share no keys make a frame with as many
 columns as rows, quadratic in the input, so the number of cells is
 checked against \code{max_cells} before anything is allocated
 (\code{zumsgpack_cell_limit}). Arrays of any other shape decode as without
 the option, and so does an empty array.
+
+\code{data_frame = TRUE} takes precedence over the other options for the
+maps that become rows: with \code{map_keys = "map"} they still become a data
+frame, not a list of \code{msgpack_map}s, and with \code{simplify = "none"} a data
+frame whose every column is a list column. \code{map_keys} and \code{simplify}
+still apply to the values in the cells. An array of empty maps, such as
+\verb{[\{\}, \{\}]}, is a data frame with as many rows and no columns.
 }
 
 \examples{

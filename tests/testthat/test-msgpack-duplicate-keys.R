@@ -87,16 +87,29 @@ test_that("duplicate_keys = TRUE accepts them", {
   expect_true(msgpack_validate(hex_raw("82 01 c0 01 c0"), duplicate_keys = TRUE))
 })
 
-test_that("a large map is sorted in O(n log n) and checked", {
-  n <- 20000L
-  keys <- lapply(seq_len(n) - 1L, function(i)
-    as.raw(c(0xcd, i %/% 256L, i %% 256L, 0xc0)))
-  head <- as.raw(c(0xde, n %/% 256L, n %% 256L))
-  x <- c(head, unlist(rev(keys)))
-  t <- system.time(ok <- msgpack_validate(x))
-  expect_true(ok)
-  expect_lt(t[["elapsed"]], 5)
+test_that("a large map is sorted in at most n log2 n comparisons, and checked (#76)", {
+  # A count of key comparisons, not a time, which a machine's caches bend
+  # (a ratio of times at n and 8n measured 9 on one machine and 44 on
+  # another). Bottom-up merge sort compares at most n * ceiling(log2(n))
+  # times on any order, and the duplicate scan n - 1 times more; an
+  # insertion sort takes n * (n - 1) / 2 on reversed keys.
+  compares <- function(bytes) {
+    before <- .Call(zmp_key_compare_count)
+    expect_true(msgpack_validate(bytes))
+    .Call(zmp_key_compare_count) - before
+  }
+  n <- 32768L
+  large <- reversed_int_map(n)
+  bound <- n * ceiling(log2(n)) + n
+  expect_lte(compares(large$bytes), bound)
+  withr::local_seed(76)
+  expect_lte(compares(c(large$head, unlist(sample(large$keys)))), bound)
+  # And at least one comparison per key: the count is the sort's.
+  expect_gte(compares(large$bytes), n - 1)
   # The same map with its last key a copy of its first.
-  keys[[n]] <- keys[[1]]
-  expect_s3_class(fault_of(c(head, unlist(keys))), "zumsgpack_duplicate_key")
+  keys <- large$keys
+  keys[[length(keys)]] <- keys[[1]]
+  e <- fault_of(c(large$head, unlist(keys)))
+  expect_s3_class(e, "zumsgpack_duplicate_key")
+  expect_identical(e$offset, length(large$bytes) - 6)  # the later copy
 })

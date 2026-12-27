@@ -2,10 +2,15 @@ test_that("both providers' functions link and work", {
   expect_true(zumsgpack_info()$providers_ok)
 })
 
-test_that("the provider versions are reported as strings", {
+test_that("the provider versions are reported as strings (#86)", {
   info <- zumsgpack_info()
   expect_match(info$zufast_version, "^[0-9]+\\.[0-9]+\\.[0-9]+$")
   expect_match(info$zubin_version, "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  # At least the LinkingTo: minimums. The headers' versions, not the
+  # installed packages': a LinkingTo: package need not be on the library
+  # path when the tests run, as under R CMD check.
+  expect_gte(numeric_version(info$zufast_version), "0.1.0")
+  expect_gte(numeric_version(info$zubin_version), "0.1.0")
 })
 
 test_that("the depth ceiling is zucbor's", {
@@ -21,6 +26,19 @@ test_that("default limits are the design's", {
   expect_lte(lim$max_depth, zumsgpack_info()$max_depth_cap)
 })
 
-test_that("zumsgpack_info() prints without error", {
-  expect_output(print(zumsgpack_info()), "self-test: ok", fixed = TRUE)
+test_that("zumsgpack_info() prints its fields (#86)", {
+  info <- zumsgpack_info()
+  out <- utils::capture.output(res <- withVisible(print(info)))
+  expect_identical(out, c(
+    "<zumsgpack_info>",
+    paste("zufast:   ", info$zufast_version),
+    paste("zubin:    ", info$zubin_version),
+    "max_depth: 256 (at most 1023)",
+    "max_size:  67108864 bytes",
+    "max_items: 1000000",
+    "max_cells: 10000000",
+    "self-test: ok"
+  ))
+  expect_false(res$visible)
+  expect_identical(res$value, info)
 })

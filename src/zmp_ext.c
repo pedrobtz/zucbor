@@ -122,7 +122,9 @@ void zmp_put_time(zmp_encoder *e, SEXP x, double v, int depth)
         zmp_put_byte(e, 0xc0);
         return;
     }
-    double secs = zmp_is_class(x, "Date") ? v * 86400.0 : v;
+    /* A Date is its day, as format() prints it: a fraction of a day is
+     * dropped by floor(), so as.Date(-0.25) is 1969-12-31 (#56). */
+    double secs = zmp_is_class(x, "Date") ? floor(v) * 86400.0 : v;
     if (!R_FINITE(secs) || secs < -9223372036854775808.0 || secs >= 9223372036854775808.0)
         zmp_fail_encode(e, ZMP_ERR_UNREPRESENTABLE,
                         "a time outside what a timestamp's 64-bit seconds hold");
@@ -150,6 +152,21 @@ void zmp_put_time(zmp_encoder *e, SEXP x, double v, int depth)
         zuf_store_be64(buf + 4, (uint64_t) s);
         zmp_put_ext(e, -1, buf, 12, depth);
     }
+}
+
+/* A timestamp payload the check phase accepts (zmp_walk.c,
+ * check_timestamp()): 4, 8 or 12 bytes, nanoseconds below 10^9 in the two
+ * layouts that carry them. A hand-built msgpack_ext of type -1 is held to
+ * it, so the encoder never writes a timestamp its own decoder refuses
+ * (#57); R's msgpack_ext() checks the same in zmp_timestamp_ok(). */
+int zmp_timestamp_ok(const uint8_t *p, size_t n)
+{
+    if (n == 4)
+        return 1;
+    if (n != 8 && n != 12)
+        return 0;
+    uint32_t nanos = n == 8 ? (uint32_t) (zuf_load_be64(p) >> 34) : zuf_load_be32(p);
+    return nanos <= 999999999u;
 }
 
 /* ---- as_msgpack() ------------------------------------------------------------------ */
@@ -196,27 +213,42 @@ static SEXP convert(zmp_encoder *e, SEXP x)
     return out;
 }
 
-/* An object of a class this encoder does not know goes through
- * as_msgpack() once (design section 7.1, zucbor section 7.5): the method's
- * result is not converted again, though its elements are, so no chain of
- * methods can loop. Returns nonzero when it has written x. x is taken by
- * value: rchk ignores a variable whose address is taken (roadmap Stage 4). */
-int zmp_convert_hook(zmp_encoder *e, SEXP x, int depth)
+/* x after as_msgpack() when its class is one this encoder does not know
+ * (design section 7.1, zucbor section 7.5), else x itself; *converted says
+ * which. The method's result is not converted again, though its elements
+ * are, so no chain of methods can loop. The result is unprotected, as from
+ * an allocator. Both routes take it: zmp_convert_hook() for a value, and
+ * the data frame encoder for a whole column (#54), so a column and the
+ * same vector in a list are converted alike. */
+SEXP zmp_convert(zmp_encoder *e, SEXP x, int *converted)
 {
+    *converted = 0;
     if (!wants_conversion(x))
-        return 0;
+        return x;
     SEXP y = PROTECT(convert(e, x));
     if (y == x) {
         UNPROTECT(1);
-        return 0;
+        return x;
     }
     SEXP kx = PROTECT(Rf_getAttrib(x, R_ClassSymbol));
     SEXP ky = PROTECT(Rf_getAttrib(y, R_ClassSymbol));
     if (R_compute_identical(kx, ky, 16))
         zmp_fail_encode(e, ZMP_ERR_UNSUPPORTED_TYPE,
                         "as_msgpack() returned an object of the class it was given");
-    UNPROTECT(2);
-    zmp_encode_converted(e, y, depth);
+    UNPROTECT(3);
+    *converted = 1;
+    return y;
+}
+
+/* Writes x through as_msgpack() when its class asks for it. Returns
+ * nonzero when it has written x. x is taken by value: rchk ignores a
+ * variable whose address is taken (roadmap Stage 4). */
+int zmp_convert_hook(zmp_encoder *e, SEXP x, int depth)
+{
+    int converted;
+    SEXP y = PROTECT(zmp_convert(e, x, &converted));
+    if (converted)
+        zmp_encode_converted(e, y, depth);
     UNPROTECT(1);
-    return 1;
+    return converted;
 }

@@ -95,12 +95,39 @@ if (status != 0) stop("tools/make-fixtures.py failed; is msgpack 1.1.1 installed
 py_bytes <- readBin(file.path(out, "python-msgpack.tsv"), "raw",
                     file.size(file.path(out, "python-msgpack.tsv")))
 
+# The encoder's golden fixtures are zumsgpack's own output, written once at
+# the commits below and never regenerated: a regression oracle. What makes
+# them more is Python's reading of them, which tools/decode-golden.py
+# records for the tests to compare with the R values (#83). They are read
+# from the committed fixtures, whatever the output directory.
+committed <- file.path("tests", "testthat", "fixtures")
+file_bytes <- function(path) readBin(path, "raw", file.size(path))
+status <- system2(python, c("-I", file.path("tools", "decode-golden.py"), committed,
+                            file.path(out, "encode-golden-python.tsv")), stdout = FALSE)
+if (status != 0) stop("tools/decode-golden.py failed; is msgpack 1.1.1 installed for ", python, "?")
+golden <- c(
+  "encode-stage3.hex" = paste(
+    "zumsgpack's msgpack_encode(mixed_value()), tests/testthat/helper-expect.R, at commit",
+    "9422aded3c1db760c04f197be3242fe2dfba3a35 (Stage 3, #4)"),
+  "encode-stage4.hex" = paste(
+    "zumsgpack's msgpack_encode(mixed_value_4()), with test-handlers.R's as_msgpack() method,",
+    "at commit 57d5f706a78b2fcb3f2b009a3507f01bbd2ffcf4 (Stage 4, #5)"))
+
 manifest <- data.frame(
-  file = c("msgpack-test-suite.tsv", "msgpack-test-suite-LICENSE", "python-msgpack.tsv"),
+  file = c("msgpack-test-suite.tsv", "msgpack-test-suite-LICENSE", "python-msgpack.tsv",
+           names(golden), "encode-golden-python.tsv"),
   source = c(paste0(base, "dist/msgpack-test-suite.json"), paste0(base, "LICENSE"),
-             "Python msgpack 1.1.1 (PyPI) through tools/make-fixtures.py"),
-  source_sha256 = c(SUITE_SHA256, sha256(licence), sha256(py_bytes)),
-  licence = c("MIT", "MIT", "Apache-2.0 (the library); the objects are this package's"),
+             "Python msgpack 1.1.1 (PyPI) through tools/make-fixtures.py",
+             unname(golden),
+             paste("Python msgpack 1.1.1 (PyPI) decoding encode-stage3.hex and",
+                   "encode-stage4.hex through tools/decode-golden.py")),
+  source_sha256 = c(SUITE_SHA256, sha256(licence), sha256(py_bytes),
+                    vapply(file.path(committed, names(golden)),
+                           function(f) sha256(file_bytes(f)), ""),
+                    sha256(file_bytes(file.path(out, "encode-golden-python.tsv")))),
+  licence = c("MIT", "MIT", "Apache-2.0 (the library); the objects are this package's",
+              "MIT, this package's", "MIT, this package's",
+              "Apache-2.0 (the library); the bytes are this package's"),
   stringsAsFactors = FALSE)
 utils::write.table(manifest, file.path(out, "MANIFEST.tsv"), sep = "\t",
                    quote = FALSE, row.names = FALSE)

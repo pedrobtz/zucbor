@@ -56,6 +56,49 @@ test_that("Date is a timestamp at midnight UTC and reads back as POSIXct", {
   expect_msgpack(as.Date("1900-01-01"), "c7 0c ff 00 00 00 00 ff ff ff ff 7c 55 81 80")
 })
 
+test_that("a fractional Date is written at midnight UTC of its day (#56)", {
+  expect_msgpack(as.Date(0.5), "d6 ff 00 00 00 00")
+  # -0.25 is 1969-12-31: -86400 s, a timestamp 96.
+  expect_msgpack(as.Date(-0.25), "c7 0c ff 00 00 00 00 ff ff ff ff ff fe ae 80")
+  days <- list(as.Date(0.5), as.Date(-0.25), as.Date(45000.75, origin = "1899-12-30"),
+               mean(as.Date(c("2026-01-01", "2026-01-02"))), as.Date(c(1.999, -1.001)))
+  for (d in days) {
+    # The day format() prints, at midnight UTC.
+    midnight <- as.POSIXct(format(d), tz = "UTC")
+    expect_identical(msgpack_encode(d), msgpack_encode(midnight), info = format(d))
+    expect_identical(msgpack_decode(msgpack_encode(d)), un_i(midnight), info = format(d))
+  }
+  expect_identical(msgpack_encode(data.frame(d = as.Date(c(0.5, 1.5)))),
+                   msgpack_encode(data.frame(d = as.Date(c(0, 1)))))
+})
+
+test_that("the encoder writes ext -1 only with a valid timestamp payload (#57)", {
+  hand <- function(data) structure(list(type = -1L, data = data), class = "msgpack_ext")
+  payloads <- c(lapply(0:13, raw), list(ts_payload(8L, 999999999), ts_payload(8L, 1e9),
+                                        ts_payload(12L, 999999999), ts_payload(12L, 1e9)))
+  for (p in payloads) {
+    ok <- length(p) == 4L || (length(p) %in% c(8L, 12L) &&
+                                sum(as.numeric(p[1:4]) * 256^(3:0)) %/% (if (length(p) == 8L) 4 else 1) < 1e9)
+    for (x in list(hand(p), list(hand(p)))) {
+      if (ok) {
+        b <- msgpack_encode(x)
+        expect_true(msgpack_validate(b), info = raw_hex(p))
+        expect_identical(msgpack_decode(b, ext = "keep"), un_i(x), info = raw_hex(p))
+      } else {
+        e <- expect_error(msgpack_encode(x), class = "zumsgpack_invalid_argument", info = raw_hex(p))
+        expect_identical(e$status, "ZMP_ERR_INVALID_VALUE")
+      }
+    }
+  }
+  # A valid layout that is not the smallest is written as given.
+  expect_msgpack(hand(as.raw(c(0, 0, 0, 0, 0, 0, 0, 1))), "d7 ff 00 00 00 00 00 00 00 01")
+  # ... and so is one an as_msgpack() method returns, or refused the same way.
+  local_mocked_s3_method("as_msgpack", "zmp_test_stamp", function(x, ...) hand(unclass(x)))
+  expect_msgpack(structure(raw(4), class = "zmp_test_stamp"), "d6 ff 00 00 00 00")
+  expect_error(msgpack_encode(structure(raw(5), class = "zmp_test_stamp")),
+               class = "zumsgpack_invalid_argument")
+})
+
 test_that("an instant beyond 64-bit seconds is unrepresentable", {
   for (v in c(Inf, -Inf, 2^63, -2^63 - 2^11)) {
     e <- expect_error(msgpack_encode(utc(v)), class = "zumsgpack_unrepresentable")

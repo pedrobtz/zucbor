@@ -161,20 +161,28 @@ test_that("#35: max_size is straddled on every path that reads an input", {
     path <- withr::local_tempfile(fileext = ".msgpack")
     writeBin(x, path)
     paths <- list(
-      decode = function() msgpack_decode(x, max_size = limit),
-      decode_seq = function() msgpack_decode_seq(x, max_size = limit),
-      decode_prefix = function() msgpack_decode_prefix(x, max_size = limit),
-      validate = function() msgpack_validate(x, max_size = limit, error = TRUE),
-      annotate = function() msgpack_annotate(x, max_size = limit),
-      read = function() msgpack_read(path, max_size = limit),
-      read_seq = function() msgpack_read_seq(path, max_size = limit),
-      read_seq_each = function() msgpack_read_seq(path, max_size = limit, each = identity)
+      decode = function(lim) msgpack_decode(x, max_size = lim),
+      decode_seq = function(lim) msgpack_decode_seq(x, max_size = lim),
+      decode_prefix = function(lim) msgpack_decode_prefix(x, max_size = lim),
+      validate = function(lim) msgpack_validate(x, max_size = lim, error = TRUE),
+      annotate = function(lim) msgpack_annotate(x, max_size = lim),
+      read = function(lim) msgpack_read(path, max_size = lim),
+      read_seq = function(lim) msgpack_read_seq(path, max_size = lim),
+      read_seq_each = function(lim) msgpack_read_seq(path, max_size = lim, each = identity)
     )
+    # Without the limit, each path gives its known answer (#86).
+    payload <- as.raw(seq_len(size - 2L))
+    expect_identical(paths$decode(Inf), payload)
+    expect_identical(paths$decode_seq(Inf), list(payload))
+    expect_identical(paths$decode_prefix(Inf), list(value = payload, consumed = size))
+    expect_identical(paths$read(Inf), payload)
+    expect_identical(paths$read_seq_each(Inf), 1)
     for (p in names(paths)) {
       info <- sprintf("%s, an input of %d bytes, max_size %d", p, size, limit)
-      res <- tryCatch(paths[[p]](), error = identity)
+      res <- tryCatch(paths[[p]](limit), error = identity)
       if (size <= limit) {
-        expect_false(inherits(res, "error"), info = info)
+        # At and below the limit, the answer is the one without it (#86).
+        expect_identical(res, paths[[p]](Inf), info = info)
       } else {
         expect_s3_class(res, "zumsgpack_size_limit")
         expect_identical(res$limit, "max_size", info = info)
@@ -202,4 +210,45 @@ test_that("the reserved byte 0xc1 is a parse error wherever it appears", {
     expect_identical(e$status, "ZMP_ERR_RESERVED", info = h)
     expect_s3_class(e, "zumsgpack_parse_error")
   }
+})
+
+test_that("a classed number is refused as every limit, on every entry point (#66)", {
+  path <- withr::local_tempfile(fileext = ".msgpack")
+  writeBin(hex_raw("01"), path)
+  # 1e6 as an integer64: its bits read as a double are about 4.9e-318.
+  classed <- list(fake_integer64(4.940656e-318), I(10), structure(10, class = "units"))
+  for (arg in c("max_depth", "max_size", "max_items", "max_cells")) {
+    routes <- entry_routes(arg, path, encode = arg == "max_depth")
+    for (route in names(routes)) {
+      for (v in classed) {
+        e <- expect_error(routes[[route]](v), class = "zumsgpack_invalid_argument",
+                          info = paste(route, arg, class(v)[1]))
+        expect_identical(e$arg, arg, info = paste(route, arg))
+      }
+      # The same number unclassed is a limit.
+      expect_no_error(routes[[route]](10))
+    }
+  }
+})
+
+test_that("every entry point's default limits are zumsgpack_info()'s (#74, #81)", {
+  lim <- zmp_default_limits()
+  expect_identical(zumsgpack_info()$limits, lim)
+  fns <- list(msgpack_decode = msgpack_decode, msgpack_decode_seq = msgpack_decode_seq,
+              msgpack_decode_prefix = msgpack_decode_prefix, msgpack_validate = msgpack_validate,
+              msgpack_annotate = msgpack_annotate, msgpack_read = msgpack_read,
+              msgpack_read_seq = msgpack_read_seq, msgpack_encode = msgpack_encode,
+              msgpack_encode_seq = msgpack_encode_seq,
+              # The readers pass `...` on through it, with these defaults.
+              zmp_read_options = zmp_read_options)
+  seen <- character()
+  for (fn in names(fns)) {
+    f <- formals(fns[[fn]])
+    for (arg in intersect(names(f), names(lim))) {
+      expect_identical(eval(f[[arg]], baseenv()), lim[[arg]], info = paste(fn, arg))
+      seen <- c(seen, paste(fn, arg))
+    }
+  }
+  # Every limit of every route is among them.
+  expect_length(seen, 25L)
 })

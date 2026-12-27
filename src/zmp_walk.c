@@ -126,8 +126,19 @@ static int bytes_cmp(const uint8_t *a, size_t na, const uint8_t *b, size_t nb)
     return na < nb ? -1 : (na > nb ? 1 : 0);
 }
 
+/* Every key comparison since the library was loaded, read through
+ * zmp_key_compares(): the oracle for the sort's cost (#76), a count where a
+ * time would depend on the machine's caches. */
+static size_t key_compares;
+
+size_t zmp_key_compares(void)
+{
+    return key_compares;
+}
+
 static int key_cmp(const zmp_key *a, const zmp_key *b)
 {
+    key_compares++;
     if (a->kind != b->kind)
         return a->kind < b->kind ? -1 : 1;
     switch (a->kind) {

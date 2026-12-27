@@ -62,6 +62,33 @@ jobs:
       # walk goes red. A floor of 99.9 was seen to fail first.
       reach-floor: 97
 
+  # The grown corpus outlives the actions cache (#89): the cache is evicted
+  # after 7 days unused or when the repository's caches pass 10 GB, so each
+  # scheduled or dispatched campaign also keeps its corpus as an artifact
+  # for 90 days. `gh run download <run> -n fuzz-corpus -D fuzz/corpus` puts
+  # it where tools/run-fuzz fuzzes from. A miss fails, so a change to
+  # r-actions' cache key cannot make this keep nothing.
+  corpus:
+    needs: fuzz
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.fuzz.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restore the corpus this run saved
+        uses: actions/cache/restore@v4
+        with:
+          path: corpus
+          key: fuzz-corpus-${{ github.repository }}-fuzz/fuzz_check.c-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+      - name: Count it
+        run: |
+          echo "Corpus kept: $(find corpus -type f | wc -l | tr -d ' ') inputs" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-corpus
+          path: corpus
+          retention-days: 90
+
   # A red scheduled run otherwise notifies only whoever last edited the cron
   # line. This files one issue per distinct finding, labelled fuzz, with the
   # sanitizer's report and the crashing input; it comments when the same

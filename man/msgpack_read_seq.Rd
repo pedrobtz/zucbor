@@ -11,7 +11,9 @@ msgpack_read_seq(file, ..., each = NULL, max_size = 64 * 1024^2)
 
 \item{...}{Arguments passed on to \code{\link[=msgpack_decode_seq]{msgpack_decode_seq()}}: \code{simplify},
 \code{map_keys}, \code{ext}, \code{big_integers}, \code{duplicate_keys}, \code{max_depth},
-\code{max_items}, \code{ext_handlers}, \code{data_frame} and \code{max_cells}.}
+\code{max_items}, \code{ext_handlers}, \code{data_frame} and \code{max_cells}. They are
+checked before the input is opened, and any other argument is
+\code{zumsgpack_invalid_argument}.}
 
 \item{each}{\code{NULL}, or a function called with each object in turn.}
 
@@ -33,16 +35,30 @@ it, and decoded as \code{\link[=msgpack_decode_seq]{msgpack_decode_seq()}} would
 per object.
 
 With \code{each}, a function of one argument, the input is read in blocks
-and each object is checked whole, decoded and passed to \code{each} as soon as
-its last byte has arrived; nothing accumulates, and the call returns the
-number of objects read. Memory is then bounded by the largest object,
-not the stream: \code{max_size} and \code{max_items} apply to each object on its
-own. An object is never decoded before all of it has been checked, so
-\code{each} never sees part of one. A malformed object stops the read with a
-classed condition whose \code{offset} is its position in the stream; the
-objects before it have already been passed on. The stream ending inside
-an object is \code{zumsgpack_parse_error} at that object's offset. An error
-raised by \code{each} itself propagates unchanged.
+and each object is checked whole, decoded and passed to \code{each}; nothing
+accumulates, and the call returns the number of objects read. Memory is
+then bounded by the largest object, not the stream: \code{max_size} and
+\code{max_items} apply to each object on its own. An object is never decoded
+before all of it has been checked, so \code{each} never sees part of one. A
+malformed object, or one R cannot hold, stops the read with a classed
+condition whose \code{offset} is its position in the stream, and an
+extension handler's error stops it too, each once every object before
+it has been passed on. The stream ending inside an object is
+\code{zumsgpack_parse_error} at that object's offset. An error raised by
+\code{each} itself propagates unchanged.
+
+An object reaches \code{each} once the read that completes it returns. Each
+read asks for 65,536 bytes, or for as many as are already held of an
+object not yet complete if that is more. On a blocking connection a
+read returns when that many bytes have arrived or the input has ended,
+so an object can wait for bytes sent after it: a peer that sends a
+request and waits for the answer waits until it has sent 64 KiB more or
+closed the connection. On a non-blocking connection, which
+\code{\link[=socketConnection]{socketConnection()}} opens by default, a read returns the bytes that
+have arrived, and one that finds none waits for more, as for
+\code{\link[=msgpack_read]{msgpack_read()}}; each object then reaches \code{each} soon after its last
+byte arrives. A blocking connection's own \code{timeout}, expiring between
+two objects, ends the read as if the peer had closed it (#99).
 }
 \examples{
 path <- tempfile(fileext = ".msgpack")

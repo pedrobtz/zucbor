@@ -33,3 +33,6 @@ jobs:
       # The C's own coverage: functions no test enters and conditions taken
       # one way only, in the job summary.
       native: true
+      # A little under the 96.1% CI measured at 33552ec (97.2% locally on
+      # 2026-12-27), so a change that drops coverage goes red (#89).
+      fail-under: 95

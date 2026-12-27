@@ -20,7 +20,7 @@ functions passed.
 }
 }
 \description{
-Reports the versions of the 'zufast' and 'zubin' headers the package was
+Reports the versions of the zufast and zubin headers the package was
 compiled against, the ceiling on nesting depth, and the default decoding
 limits.
 }

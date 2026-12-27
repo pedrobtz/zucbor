@@ -3,7 +3,11 @@
  * runs once, and with ZMP_MUTATE=n also n random mutations of each (bit
  * flips, byte changes, insertions, deletions, truncations, splices of two
  * inputs) from a fixed seed, so a replay is repeatable. tools/run-fuzz
- * --replay uses it. */
+ * --replay uses it.
+ *
+ * Every input the target sees is in a malloc() of exactly its size, as
+ * libFuzzer gives it, so ASan sees a read one byte past the end (#78): a
+ * grown buffer's slack would hide it. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +23,19 @@ static uint64_t next(void)
     rng ^= rng >> 7;
     rng ^= rng << 17;
     return rng;
+}
+
+/* A copy of in[0, n) in a malloc() of exactly n bytes; never NULL. */
+static uint8_t *exact_copy(const uint8_t *in, size_t n)
+{
+    uint8_t *out = malloc(n);
+    if (!out && n == 0)
+        out = malloc(1);    /* malloc(0) may return NULL; nothing is read */
+    if (!out)
+        abort();
+    if (n)
+        memcpy(out, in, n);
+    return out;
 }
 
 static uint8_t *slurp(const char *path, size_t *n)
@@ -44,7 +61,9 @@ static uint8_t *slurp(const char *path, size_t *n)
         buf[(*n)++] = (uint8_t) c;
     }
     fclose(f);
-    return buf ? buf : malloc(1);
+    uint8_t *exact = exact_copy(buf, *n);
+    free(buf);
+    return exact;
 }
 
 static void mutate(const uint8_t *in, size_t n, const uint8_t *other, size_t on)
@@ -69,8 +88,10 @@ static void mutate(const uint8_t *in, size_t n, const uint8_t *other, size_t on)
                     memcpy(m + len, other, take); len += take; } break;
         }
     }
-    LLVMFuzzerTestOneInput(m, len);
+    uint8_t *exact = exact_copy(m, len);
     free(m);
+    LLVMFuzzerTestOneInput(exact, len);
+    free(exact);
 }
 
 int main(int argc, char **argv)

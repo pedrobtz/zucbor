@@ -55,7 +55,7 @@ suite <- function() {
 
 # Skips a test that allocates millions of R objects. It checks a limit or a
 # code path, not memory safety, and under gctorture it would take hours;
-# native-checks.yaml sets ZUMSGPACK_SKIP_HEAVY for the gctorture job.
+# gctorture.yaml sets ZUMSGPACK_SKIP_HEAVY.
 skip_heavy <- function() {
   skip_if(nzchar(Sys.getenv("ZUMSGPACK_SKIP_HEAVY")), "ZUMSGPACK_SKIP_HEAVY is set")
 }

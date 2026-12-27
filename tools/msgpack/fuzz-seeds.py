@@ -33,6 +33,9 @@ def hostile():
         "d7 ff ee 6b 28 00 00 00 00 00", "c7 0c ff 3b 9a ca 00 00 00 00 00 00 00 00 00",
         "83 01 c0 cc 01 c0 cd 00 01 c0", "82 ca 3f 80 00 00 c0 cb 3f f0 00 00 00 00 00 00 c0",
         "a2 c0 80", "a3 ed a0 80", "a4 f4 90 80 80", "c0 c0", "81 82 01 c0 01 c0 c0",
+        # A run of scalars that ends at the input's last byte, inside its
+        # array and at its end (#78).
+        "93 cc 01 02", "92 cd 00 01 02",
     ]]
     out.append(b"\x91" * 1000000 + b"\xc0")
     out.append(b"\x81" * 2000 + b"\xc0" * 2001)

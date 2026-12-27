@@ -47,3 +47,9 @@ jobs:
          {"os": "windows-latest", "r": "devel"},
          {"os": "ubuntu-latest", "r": "release"},
          {"os": "ubuntu-latest", "r": "oldrel-1"}]
+      # CRAN's noSuggests and noLD flavors, full profile only (#84).
+      # tests/testthat.R skips the suite without testthat and withr; the
+      # decimal text of msgpack_bigint and the timestamp code's floor() and
+      # rounding are arithmetic that 80-bit intermediates could hide.
+      nosuggests: true
+      nold: true

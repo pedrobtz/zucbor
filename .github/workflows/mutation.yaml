@@ -1,6 +1,7 @@
-# Mutation testing of the R-free check phase (roadmap Stage 9): Mull changes
-# zmp_walk.c, zmp_head.c and zmp_status.c one operator at a time, and
-# fuzz/mutation_check.c must notice. It knows the answers rather than only
+# Mutation testing of the MessagePack half's R-free check phase (zumsgpack's
+# roadmap Stage 9; design section 21): Mull changes zmp_walk.c, zmp_head.c
+# and zmp_status.c one operator at a time, and fuzz/msgpack/mutation_check.c
+# must notice. It knows the answers rather than only
 # surviving: every suite encoding passes in every mode and each of its
 # proper prefixes is truncation, Python's objects pass, and each hostile
 # input, guard input and limit boundary gets its known status and offset.
@@ -9,8 +10,9 @@
 # survivors want reading. Slow, so weekly and on dispatch only. A run that
 # reports no mutants only warns: r-actions' mutation.yml (v1.57.0) takes no
 # minimum count, so read the summary's total (189 in zmp_walk.c on
-# 2026-12-26) (#89).
+# 2026-12-26) (zumsgpack#89).
 on:
+  # Weekly, in zumsgpack's former slot (Saturday 07:00-08:00 UTC).
   schedule:
     - cron: "28 7 * * 6"
   workflow_dispatch:
@@ -28,8 +30,8 @@ jobs:
   mutation:
     uses: pedrobtz/r-actions/.github/workflows/mutation.yml@v1
     with:
-      build: sh tools/ci/mutation-build.sh
-      tests: fuzz/build/mutation_check
+      build: sh tools/msgpack/ci/mutation-build.sh
+      tests: fuzz/msgpack/build/mutation_check
       include: |
         .*/src/zmp_walk\.c
         .*/src/zmp_head\.c

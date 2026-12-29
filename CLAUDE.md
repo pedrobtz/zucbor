@@ -92,19 +92,19 @@ The MessagePack half's own checks are in `tools/msgpack/`, run from the
 package root as well:
 
 ```sh
-tools/msgpack/run-standalone      # R-free check phase, ASan/UBSan, every seed and mode
-tools/msgpack/run-lint            # zmp_ C, strict warnings as errors; CC=gcc or CC=clang
-tools/msgpack/run-mutation-check  # every zmp_ /* GUARD: name */ is load-bearing
-tools/msgpack/run-fuzz --replay 1000   # Apple clang: replay seeds and mutations
-FUZZ_CC=/opt/homebrew/opt/llvm/bin/clang tools/msgpack/run-fuzz 60  # libFuzzer
+tools/msgpack/run-standalone      # check phase, ASan/UBSan, every seed and mode
+tools/msgpack/run-lint            # zmp_ C, warnings as errors; CC=gcc or clang
+tools/msgpack/run-mutation-check  # every zmp_ GUARD is load-bearing
+tools/msgpack/run-fuzz --replay 1000   # Apple clang: seeds and mutations
+FUZZ_CC=<llvm clang> tools/msgpack/run-fuzz 60  # libFuzzer
 tools/msgpack/check-symbols <zucbor.so>  # on an R CMD INSTALL build
 tools/msgpack/check-no-network    # no test opens a connection
 tools/msgpack/check-seeds         # fuzz-seeds.py and fuzz-seeds.R agree
-PYTHON=<venv>/bin/python tools/msgpack/run-conformance  # msgpack==1.1.1, network
+PYTHON=<venv>/bin/python tools/msgpack/run-conformance  # msgpack==1.1.1
 Rscript tools/msgpack/sanitizer-exercise.R  # what the ASan containers run
 Rscript tools/msgpack/alloc-exercise.R      # what alloc-failure.yaml sweeps
-tools/msgpack/update-fixtures     # regenerate tests/testthat/fixtures/msgpack/
-MULL_CC=cc sh tools/msgpack/ci/mutation-build.sh  # the mutation driver, without Mull
+tools/msgpack/update-fixtures     # regenerate fixtures/msgpack/
+MULL_CC=cc sh tools/msgpack/ci/mutation-build.sh  # mutation driver, no Mull
 ```
 
 Run `tools/check-symbols` on an `R CMD INSTALL` build, not a `load_all()`
@@ -257,11 +257,11 @@ dispatched full run (`gh workflow run R-CMD-check.yaml --ref main`, and the
 same for `native-checks.yaml`). `native-checks.yaml` calls the shared
 sanitizers (UBSan, and ASan containers driven by
 `tools/sanitizer-exercise.R` and `tools/msgpack/sanitizer-exercise.R`, both
-with `-UNDEBUG`), valgrind, LTO, gctorture (the quick step on a pull
-request under a 10-minute budget, step 100 in the full profile, a scheduled
-failure kept in one `gctorture` issue), a blocking rchk, analyzers,
-cran-special, and runs `tools/run-conformance`. `vendor.yaml` calls the
-shared vendor check and runs `tools/check-status-table`.
+with `-UNDEBUG`), valgrind, LTO, gctorture (step 1000 on a pull request
+under a 10-minute budget, step 100 in the full profile, a scheduled failure
+kept in one `gctorture` issue), a blocking rchk, analyzers, cran-special,
+and runs `tools/run-conformance`. `vendor.yaml` calls the shared vendor
+check and runs `tools/check-status-table`.
 
 From the MessagePack half, scheduled in zumsgpack's former slot (Saturday
 07:00 to 08:00 UTC): `fuzz.yaml` (r-actions' `fuzz.yml` over
@@ -285,15 +285,15 @@ standard: every required check, boundary oracle and limit straddle is
 `done` or a `gap #<issue>` labelled `assurance`.
 
 Package-owned: `hardening.yaml` runs `tools/run-lint`,
-`tools/run-mutation-check`, `tools/check-no-network` and `tools/run-fuzz`
-(2 minutes per target on a pull request, 30 nightly), and the MessagePack
+`tools/run-mutation-check`, `tools/check-no-network` and `tools/run-fuzz` (2
+minutes per target on a pull request, 30 nightly), and the MessagePack
 gates: on the installed package `tools/msgpack/check-symbols`, the Python
 conformance run, `tools/msgpack/check-no-network`,
 `tools/msgpack/check-seeds` and the whole suite shuffled with its seed
 printed; on the R-free C `tools/msgpack/run-standalone`, the gcc and clang
-lint, `tools/msgpack/run-mutation-check` and the fuzz canary. `pkgdown.yaml` deploys
-the site with `development: mode: auto`, so a `.9000` version builds into
-`dev/` beside the release.
+lint, `tools/msgpack/run-mutation-check` and the fuzz canary. `pkgdown.yaml`
+deploys the site with `development: mode: auto`, so a `.9000` version builds
+into `dev/` beside the release.
 
 ## Vendored native code
 

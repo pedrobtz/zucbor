@@ -1,8 +1,15 @@
 # Holds .agents/assurance.md to the portfolio's assurance standard, and this
-# package's own workflows to ci.md's gating rule (r-actions assurance.yml).
+# package's own workflows to ci.md's gating rule (r-actions assurance.yml):
+# every job of the package's own workflows that a pull request starts is
+# gated (ungated-jobs: fail, as zumsgpack's caller had). Seconds; it runs on
+# every pull request, because the file it checks is Markdown that the docs
+# gate would skip.
 on:
   # No `push:` (ci.md): a pull request checks its merge with main.
   pull_request:
+  # Weekly, in zumsgpack's former slot (Saturday 07:00-08:00 UTC).
+  schedule:
+    - cron: "38 7 * * 6"
   workflow_dispatch:
 
 name: assurance
@@ -13,3 +20,5 @@ permissions:
 jobs:
   assurance:
     uses: pedrobtz/r-actions/.github/workflows/assurance.yml@v1
+    with:
+      ungated-jobs: fail

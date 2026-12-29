@@ -8,7 +8,7 @@
 #
 # tools/msgpack/fuzz-seeds.R is its twin for tools/msgpack/sanitizer-exercise.R, which runs
 # in the ASan containers with base R and nothing else; tools/msgpack/check-seeds
-# (gates.yaml) requires the two to write the same files, byte for byte.
+# (hardening.yaml) requires the two to write the same files, byte for byte.
 #
 #   python3 -I tools/msgpack/fuzz-seeds.py <dir>
 import csv

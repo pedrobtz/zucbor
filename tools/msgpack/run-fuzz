@@ -3,7 +3,7 @@
 #
 #   tools/msgpack/run-fuzz [seconds]       fuzz fuzz_check for that long (default 60)
 #   tools/msgpack/run-fuzz --canary-only   the canary alone, under libFuzzer: the
-#                                  gate gates.yaml runs, beside fuzz.yaml's
+#                                  gate hardening.yaml runs, beside fuzz.yaml's
 #                                  r-actions campaign over fuzz_check
 #   tools/msgpack/run-fuzz --replay [n]    no libFuzzer: ASan + UBSan replay of the
 #                                  seeds and n random mutations of each

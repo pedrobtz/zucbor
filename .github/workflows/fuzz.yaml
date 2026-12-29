@@ -1,5 +1,6 @@
-# libFuzzer over the R-free check phase (roadmap Stages 7 and 9):
-# fuzz/fuzz_check.c with zucbor's invariants as its oracle, beyond "no
+# libFuzzer over the MessagePack half's R-free check phase (zumsgpack's
+# roadmap Stages 7 and 9; design section 21): fuzz/msgpack/fuzz_check.c
+# with its invariants as its oracle, beyond "no
 # crash" (relaxing an option never rejects more, prefix, sequence and
 # stream agree, every proper prefix of an object is truncation, every
 # fault's status is in R's list, a stream's max_size per object agrees with
@@ -7,10 +8,12 @@
 # zmp_status.c and the arena. A pull
 # request fuzzes briefly (profile quick); the weekly schedule, a dispatch
 # and a full-ci pull request run the long campaign on the cached corpus.
-# The canary that must crash first is gates.yaml's.
+# The canary that must crash first is hardening.yaml's msgpack-check-phase
+# job's. The CBOR check phase is fuzzed by hardening.yaml's own fuzz job.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  # Weekly, in zumsgpack's former slot (Saturday 07:00-08:00 UTC).
   schedule:
     - cron: "18 7 * * 6"
   workflow_dispatch:
@@ -35,18 +38,26 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:fuzz'))
     uses: pedrobtz/r-actions/.github/workflows/fuzz.yml@v1
     with:
-      harness: fuzz/fuzz_check.c
-      sources: src/zmp_walk.c src/zmp_head.c src/zmp_status.c fuzz/arena.c
+      harness: fuzz/msgpack/fuzz_check.c
+      sources: src/zmp_walk.c src/zmp_head.c src/zmp_status.c fuzz/msgpack/arena.c
       # zufast's headers at its 0.1.1 release commit, the version on CRAN.
       github-packages: pedrobtz/zufast@aebd0d1cdfa64ce92b2c9164d8f8f8dea77c28c0
       cflags: -g -O1 -fno-omit-frame-pointer -std=gnu17 -DZMP_STANDALONE -Isrc -I.github-packages/zufast/inst/include
       link-flags: -lm
       # The runner has no R, so the seeds come from the Python twin of
-      # tools/fuzz-seeds.R (tools/check-seeds holds the two equal): every
-      # suite encoding and its proper prefixes, Python's objects and the
-      # hostile list. Rewritten before each build, the same each time.
-      pre-build: python3 -I tools/fuzz-seeds.py fuzz/seeds
-      seed-corpus: fuzz/seeds
+      # tools/msgpack/fuzz-seeds.R (tools/msgpack/check-seeds holds the two
+      # equal): every suite encoding and its proper prefixes, Python's
+      # objects and the hostile list. Rewritten before each build, the same
+      # each time. The corpus zumsgpack's campaigns grew (543 inputs, its
+      # run 52054128977 on 0020ee6) is committed in
+      # fuzz/msgpack/zumsgpack-corpus and joins the seeds, because an
+      # actions cache cannot move between repositories; seed-corpus
+      # flattens the tree.
+      pre-build: >-
+        python3 -I tools/msgpack/fuzz-seeds.py fuzz/msgpack/seeds
+        && rm -rf fuzz/msgpack/seeds/zumsgpack-corpus
+        && cp -R fuzz/msgpack/zumsgpack-corpus fuzz/msgpack/seeds/
+      seed-corpus: fuzz/msgpack/seeds
       libfuzzer-args: -timeout=10
       profile: auto
       max-total-time: 1800
@@ -56,18 +67,19 @@ jobs:
       # Reach counts the check phase, not the harness's arena, whose two
       # unreached lines are its out-of-memory aborts.
       reach-sources: src/zmp_walk.c src/zmp_head.c src/zmp_status.c
-      # A little under the reach seen (Stage 10, #36: 99.2% of the lines, the
-      # rest the standalone no-op interrupt check and a default: no head
-      # kind reaches), so a harness or seed change that stops reaching the
-      # walk goes red. A floor of 99.9 was seen to fail first.
+      # A little under the reach seen (zumsgpack's Stage 10, zumsgpack#36:
+      # 99.2% of the lines, the rest the standalone no-op interrupt check
+      # and a default: no head kind reaches), so a harness or seed change
+      # that stops reaching the walk goes red. A floor of 99.9 was seen to
+      # fail first.
       reach-floor: 97
 
-  # The grown corpus outlives the actions cache (#89): the cache is evicted
-  # after 7 days unused or when the repository's caches pass 10 GB, so each
-  # scheduled or dispatched campaign also keeps its corpus as an artifact
-  # for 90 days. `gh run download <run> -n fuzz-corpus -D fuzz/corpus` puts
-  # it where tools/run-fuzz fuzzes from. A miss fails, so a change to
-  # r-actions' cache key cannot make this keep nothing.
+  # The grown corpus outlives the actions cache (zumsgpack#89): the cache is
+  # evicted after 7 days unused or when the repository's caches pass 10 GB, so
+  # each scheduled or dispatched campaign also keeps its corpus as an artifact
+  # for 90 days. `gh run download <run> -n fuzz-corpus -D fuzz/msgpack/corpus`
+  # puts it where tools/msgpack/run-fuzz fuzzes from. A miss fails, so a
+  # change to r-actions' cache key cannot make this keep nothing.
   corpus:
     needs: fuzz
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.fuzz.result != 'skipped' }}
@@ -78,7 +90,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: corpus
-          key: fuzz-corpus-${{ github.repository }}-fuzz/fuzz_check.c-${{ github.run_id }}-${{ github.run_attempt }}
+          key: fuzz-corpus-${{ github.repository }}-fuzz/msgpack/fuzz_check.c-${{ github.run_id }}-${{ github.run_attempt }}
           fail-on-cache-miss: true
       - name: Count it
         run: |

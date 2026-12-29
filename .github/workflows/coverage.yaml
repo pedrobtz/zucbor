@@ -17,3 +17,12 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/coverage.yml@404a08fd4cb4081de6ab4650b517d24dc3ce484e # v1.49.0
     permissions:
       contents: write
+    with:
+      # The C's own coverage: functions no test enters and conditions taken
+      # one way only, in the job summary. Joined from zumsgpack's caller.
+      native: true
+      # zumsgpack's floor, kept for the joined package. CI measured 95.0%
+      # for zucbor and 95.6% for zumsgpack before the merge; locally the
+      # joined package measured 96.3% on 2026-12-29 (CBOR 95.4%, MessagePack
+      # 97.2%), so a change that drops coverage goes red.
+      fail-under: 95

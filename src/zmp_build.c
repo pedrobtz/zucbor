@@ -59,7 +59,7 @@ void zmp_fail_build(zmp_builder *b, const char *status, const char *detail, size
 void zmp_raise(const zmp_fault *f, SEXP call)
 {
     SEXP fault = PROTECT(zmp_fault_sexp(f));
-    SEXP name = PROTECT(Rf_mkString("zumsgpack"));
+    SEXP name = PROTECT(Rf_mkString("zucbor"));
     SEXP ns = PROTECT(R_FindNamespace(name));
     /* The call is data: quote it so evaluating the expression cannot run it
      * (zucbor Stage 3). */

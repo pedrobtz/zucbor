@@ -81,7 +81,7 @@ msgpack_read_seq <- function(file, ..., each = NULL, max_size = 64 * 1024^2) {
   if (is.null(each)) {
     return(zmp_decode_with(zmp_read_bounded(file, max_size, call), opts, call))
   }
-  input <- zu_open_input(
+  input <- zmp_open_input(
     file,
     what = "file",
     prefix = "zumsgpack",

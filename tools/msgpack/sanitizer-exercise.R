@@ -172,7 +172,7 @@ invisible(msgpack_encode(lapply(seq_len(70000), function(i) i %% 7L)))
 
 # Stage 13 (tests review, #77): the paths the sections above leave out,
 # each result checked, so that this is an oracle and not only a crash
-# test. The readers by path and by connection through zu_open_input():
+# test. The readers by path and by connection through zmp_open_input():
 # a file, gzip magic read as bytes, an empty file, a missing one, a
 # directory, an unopened and an open connection, an endless one held to
 # max_size; and msgpack_read_seq(each =) over every fault kind above, by

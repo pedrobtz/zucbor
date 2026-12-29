@@ -103,7 +103,7 @@ zmp_read_options <- function(
 # input is too big, and nothing more is ever held (design section 10).
 zmp_read_bounded <- function(file, max_size, call) {
   zmp_arg_limit(max_size, "max_size", 2^53, allow_inf = TRUE, call)
-  input <- zu_open_input(
+  input <- zmp_open_input(
     file,
     what = "file",
     prefix = "zumsgpack",

@@ -1,12 +1,18 @@
-# zu_source.R -- turning what a user passes into a readable connection.
+# msgpack-source.R -- turning what a user passes into a readable connection,
+# for the MessagePack readers.
 #
 # Origin: zuxml 0.1.0, R/zu_source.R. This file is meant to be copied
 # verbatim into sibling packages (zuhtml, zujson, zuyaml, zucbor, zumsgpack),
 # together with src/zu_source.h; keep this line current so drift between
 # copies is visible. It knows nothing about the format being read.
 #
-# zumsgpack's copy behaves differently in two places (2026-12-27, design
-# section 6.5): a path is opened with file(raw = TRUE), since a binary
+# This is zumsgpack's copy, which came with MessagePack (2026-12-29, design
+# section 21). zucbor's own copy, R/zu_source.R, defines the same two
+# functions with different behaviour, so here they are zmp_open_input() and
+# zmp_open_rb(); the bodies are zumsgpack's, unchanged.
+#
+# zumsgpack's copy behaves differently in two places (2026-12-27, zumsgpack
+# design section 6.5): a path is opened with file(raw = TRUE), since a binary
 # format's bytes can start with a compression magic number (#62), and a
 # missing file is an I/O failure through `fail`, as a URL that cannot be
 # opened is (#73). It also lacks the origin's zu_read_all(), which nothing
@@ -29,7 +35,7 @@
 # the package's own classed invalid-argument condition, and `fail(message)`
 # its I/O condition, for a URL or file that cannot be opened; the defaults
 # are plain errors with `prefix`, for a package that has none.
-zu_open_input <- function(x, what = "path", prefix = "zuxml",
+zmp_open_input <- function(x, what = "path", prefix = "zuxml",
                           abort = function(arg, message)
                             stop(paste0(prefix, ": ", message), call. = FALSE),
                           fail = function(message)
@@ -52,7 +58,7 @@ zu_open_input <- function(x, what = "path", prefix = "zuxml",
     }
   }
   if (!isOpen(x)) {
-    zu_open_rb(x, fail)
+    zmp_open_rb(x, fail)
     return(list(con = x, close = TRUE))
   }
   if (!identical(summary(x)$text, "binary"))
@@ -65,7 +71,7 @@ zu_open_input <- function(x, what = "path", prefix = "zuxml",
 # Found'", "Permission denied") followed by an error that does not, so the
 # warning becomes the message. The connection that could not be opened is
 # destroyed, rather than left for the garbage collector to warn about.
-zu_open_rb <- function(x, fail) {
+zmp_open_rb <- function(x, fail) {
   why <- character()
   ok <- tryCatch(
     withCallingHandlers(

@@ -1,5 +1,14 @@
 # RFC 0005: `zumsgpack`, MessagePack in R
 
+> **Appendix A to zucbor's design.** zumsgpack joined zucbor on
+> 2026-12-29 for v0.2.0 (#137); [design.md](design.md) §21 says what
+> joined and how, and maps this file's sections to its own. The text below
+> is zumsgpack's design as it stood, with its own section numbers: cite it
+> as "design-msgpack.md §N". Where it says "`zucbor` §N", that is §N of
+> design.md. Its paths are zumsgpack's: `tools/` is now `tools/msgpack/`,
+> `fuzz/` is `fuzz/msgpack/`, `tests/testthat/fixtures/` is
+> `tests/testthat/fixtures/msgpack/`, and the shared object is `zucbor.so`.
+
 - **Status:** Adopted, 2026-10-09 (roadmap Stage 0). This is the
   package's own design; the RFC text below is kept as its starting point,
   and later changes are made here in the same commit as the code they

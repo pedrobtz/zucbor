@@ -594,6 +594,20 @@ The one refusal of Stages 0–9 that was scope rather than impossibility (§7.3,
 
 ---
 
+## v0.2.0 — MessagePack joins
+
+Parent #129. `zumsgpack` 0.1.0 joins zucbor with its history and no change of behaviour (design §21, decision 37). Its own roadmap to 0.1.0, Stages 0–13, is kept as it stood in [roadmap-msgpack.md](roadmap-msgpack.md). The sub-issues, in order:
+
+| Issue | Work | CI tier |
+|---|---|---|
+| #137 | Merge zumsgpack into zucbor: code, tests, fixtures, fuzz harnesses and corpus, vignettes, `NEWS.md`, workflows, design and assurance rows; one `R_init_zucbor` | full |
+| #138 | Retire zumsgpack: its open issues transferred here, its repository archived, its r-universe entry removed | none (no pull request) |
+| #139 | v0.2.0 — Review: the critical review on the diff since 0.1.1, then the CRAN review | full |
+
+The tests and review notes planned for v0.1.2 (#116–#125) are one quick pull request between #138 and #139.
+
+---
+
 ## Deferred past 0.1.0, with the reason
 
 | Item | Why not now | What would bring it in |

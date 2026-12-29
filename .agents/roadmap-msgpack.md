@@ -1,6 +1,12 @@
 # zumsgpack — Roadmap to 0.1.0 (first CRAN release)
 
-Companion to [design.md](design.md). Section references (§) point there;
+> **zumsgpack's roadmap, kept as it stood** when zumsgpack joined zucbor on
+> 2026-12-29 (#137). zucbor's [roadmap.md](roadmap.md) carries v0.2.0 from
+> here, and [design.md](design.md) §21 says what joined. Paths below are
+> zumsgpack's: `tools/` is now `tools/msgpack/` and `fuzz/` is
+> `fuzz/msgpack/`.
+
+Companion to [design-msgpack.md](design-msgpack.md). Section references (§) point there;
 references to `zucbor` name its design (`zucbor` §n) or its roadmap
 (`zucbor` Stage n) explicitly.
 
@@ -1068,7 +1074,7 @@ still run, in one gated workflow of the package's own.
   does, and every job of `gates.yaml` that runs on pull requests is gated.
 - `DESCRIPTION` has no `Remotes:`.
 
-**Design.** [§14](design.md) (dependencies, symbols) and §15 (testing),
+**Design.** [§14](design-msgpack.md) (dependencies, symbols) and §15 (testing),
 which this stage runs on new callers without changing.
 
 **What actually happened** (2026-12-26)

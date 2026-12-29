@@ -21,7 +21,9 @@
 #' item. An error in `each` propagates unchanged and stops the read too.
 #'
 #' A string with an `http`, `https`, `ftp`, `ftps` or `file` scheme is read
-#' with [url()], any other string as a file path. A connection that is not
+#' with [url()], any other string as a file path. A file's bytes are read as
+#' they are, never decompressed; pass [gzfile()] to read a compressed one. A
+#' connection that is not
 #' open is opened in `"rb"` mode and closed afterwards; an open one must be
 #' binary, is read from its current position, and is left open.
 #' A URL or file that cannot be opened, such as one that answers HTTP 404,

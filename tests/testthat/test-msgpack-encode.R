@@ -354,13 +354,13 @@ test_that("an error deep in a map leaves no buffer behind and the next call work
 })
 
 test_that("the cross-platform fixture is byte-identical", {
-  # A checked-in encoding of mixed_value(), which exercises every encoder
+  # A checked-in encoding of mp_mixed_value(), which exercises every encoder
   # path of Stage 3. Every CI platform must produce exactly these bytes:
   # determinism across machines, not only across calls.
-  want <- readLines(test_path("fixtures", "encode-stage3.hex"))
-  got <- raw_hex(msgpack_encode(mixed_value()))
+  want <- readLines(test_path("fixtures", "msgpack", "encode-stage3.hex"))
+  got <- raw_hex(msgpack_encode(mp_mixed_value()))
   expect_identical(got, paste(want, collapse = " "))
-  expect_identical(msgpack_encode(mixed_value()), msgpack_encode(mixed_value()))
+  expect_identical(msgpack_encode(mp_mixed_value()), msgpack_encode(mp_mixed_value()))
 })
 
 test_that("a pairlist as msgpack_encode_seq()'s x is refused in R (#69)", {

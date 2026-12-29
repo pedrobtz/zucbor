@@ -1,5 +1,5 @@
 test_that("an interrupt during a decode unwinds, and the input then decodes (#85)", {
-  skip_heavy()
+  mp_skip_heavy()
   withr::local_language("en")
   # setTimeLimit() fires from the same R_CheckUserInterrupt() call sites as
   # Ctrl-C, which run every 65,536 items in both phases. Everything they
@@ -14,7 +14,7 @@ test_that("an interrupt during a decode unwinds, and the input then decodes (#85
 })
 
 test_that("the data frame shape scan checks for interrupts (#68)", {
-  skip_heavy()
+  mp_skip_heavy()
   # 127 levels of [{"a": ...}] around 500,000 fixints: each level's shape
   # scan skips everything inside it before anything is built, so the scans
   # are almost all the time, and the build ticks only at the end.

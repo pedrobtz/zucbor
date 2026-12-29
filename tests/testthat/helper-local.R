@@ -85,7 +85,7 @@ spec_formats <- function() {
 # tools/decode-golden.py: per file, the whole object (key "") and each of
 # its top-level entries, in helper-canon.R's text form (#83).
 golden_decodings <- function() {
-  utils::read.delim(test_path("fixtures", "encode-golden-python.tsv"), colClasses = "character",
+  utils::read.delim(test_path("fixtures", "msgpack", "encode-golden-python.tsv"), colClasses = "character",
                     quote = "", encoding = "UTF-8", na.strings = character())
 }
 
@@ -185,7 +185,7 @@ local_scripted_reads <- function(pieces, incomplete, forever = FALSE, env = pare
     zmp_incomplete = function(con) {
       if (state$i > length(pieces)) forever else incomplete[[state$i]]
     },
-    .package = "zumsgpack", .env = env)
+    .package = "zucbor", .env = env)
   state
 }
 

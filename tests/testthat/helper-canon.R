@@ -52,6 +52,6 @@ canon_decode <- function(x) {
 }
 
 python_fixtures <- function() {
-  utils::read.delim(test_path("fixtures", "python-msgpack.tsv"), colClasses = "character",
+  utils::read.delim(test_path("fixtures", "msgpack", "python-msgpack.tsv"), colClasses = "character",
                     quote = "", encoding = "UTF-8")
 }

@@ -1,20 +1,22 @@
-# Helpers shared by the test files. They live here, not at the top of a
-# test file, because testthat's shuffle = TRUE reorders a file's top-level
-# expressions, definitions included (zucbor Stage 2).
-
-# Bytes from hex, ignoring spaces and dashes; several pieces are joined.
-hex_raw <- function(...) {
-  s <- gsub("[^0-9a-fA-F]", "", paste(c(...), collapse = ""))
-  if (!nzchar(s)) return(raw())
-  as.raw(strtoi(substring(s, seq(1L, nchar(s), 2L), seq(2L, nchar(s), 2L)), 16L))
-}
+# Helpers shared by the MessagePack test files, which joined from zumsgpack
+# (zucbor#137). They live here, not at the top of a test file, because
+# testthat's shuffle = TRUE reorders a file's top-level expressions,
+# definitions included (zucbor Stage 2).
+#
+# Every helper file is loaded into one environment, so a name here must not
+# be one zucbor's helpers use. The four whose zucbor namesake does something
+# else carry an mp_ prefix: mp_fault_class(), mp_dup_error(),
+# mp_skip_heavy() and mp_mixed_value(). hex_raw(), utc(), f64(), f32() and
+# neg_zero() are zucbor's (helper-rfc8949.R, helper-expect.R), which this
+# file's copies were the same as; hex_raw() there takes several pieces, as
+# this file's did.
 
 raw_hex <- function(x) paste(sprintf("%02x", as.integer(x)), collapse = " ")
 
 # The class a check of x raises, its first class only, or "ok". Bulk checks
 # compute every outcome and assert once, naming the failing inputs: thousands
 # of expect_error() calls made zucbor's suite take 20 s.
-fault_class <- function(x, ...) {
+mp_fault_class <- function(x, ...) {
   tryCatch({
     msgpack_validate(x, ..., error = TRUE)
     "ok"
@@ -29,7 +31,7 @@ fault_of <- function(x, ...) {
 }
 
 expect_all_class <- function(inputs, class, ..., label = "input") {
-  got <- vapply(inputs, fault_class, character(1), ...)
+  got <- vapply(inputs, mp_fault_class, character(1), ...)
   bad <- which(got != class)
   expect(length(bad) == 0L, sprintf(
     "%d of %d %ss were not %s; first: %s gave %s", length(bad), length(got),
@@ -37,7 +39,7 @@ expect_all_class <- function(inputs, class, ..., label = "input") {
     if (length(bad)) got[[bad[1L]]] else ""))
 }
 
-dup_error <- function(hex, ...) {
+mp_dup_error <- function(hex, ...) {
   expect_error(msgpack_validate(hex_raw(hex), error = TRUE, ...),
                class = "zumsgpack_duplicate_key", info = hex)
 }
@@ -49,29 +51,15 @@ valid <- function(hex, ...) {
 # kawanet/msgpack-test-suite, as tools/update-fixtures wrote it: one row per
 # encoding of each case, `value` as R source text.
 suite <- function() {
-  utils::read.delim(test_path("fixtures", "msgpack-test-suite.tsv"),
+  utils::read.delim(test_path("fixtures", "msgpack", "msgpack-test-suite.tsv"),
                     colClasses = "character", quote = "", encoding = "UTF-8")
 }
 
 # Skips a test that allocates millions of R objects. It checks a limit or a
 # code path, not memory safety, and under gctorture it would take hours;
-# gctorture.yaml sets ZUMSGPACK_SKIP_HEAVY.
-skip_heavy <- function() {
+# native-checks.yaml sets ZUMSGPACK_SKIP_HEAVY for the gctorture job.
+mp_skip_heavy <- function() {
   skip_if(nzchar(Sys.getenv("ZUMSGPACK_SKIP_HEAVY")), "ZUMSGPACK_SKIP_HEAVY is set")
-}
-
-# A double from its IEEE 754 bits, big-endian hex. R's parser does not round
-# every decimal literal correctly where long double is only a double (macOS
-# arm64, zucbor Stage 3), so a float a test compares exactly is built from
-# its bits, or from arithmetic that is exact.
-f64 <- function(hex) readBin(hex_raw(hex), "double", size = 8L, endian = "big")
-f32 <- function(hex) readBin(hex_raw(hex), "double", size = 4L, endian = "big")
-
-# R's byte-code compiler folds the literal -0 to +0 (zucbor Stage 4), so a
-# test that needs negative zero makes it at run time.
-neg_zero <- function() {
-  z <- 0
-  -z
 }
 
 dec <- function(hex, ...) msgpack_decode(hex_raw(hex), ...)
@@ -121,7 +109,7 @@ expect_msgpack <- function(x, hex, ...) {
 # A value exercising every Stage 3 encoder path, for the cross-platform
 # fixture (test-encode.R). Built at run time: -0 and the float bit patterns
 # must not pass through R's parser or byte-code compiler.
-mixed_value <- function() {
+mp_mixed_value <- function() {
   list(
     ints = c(0L, 127L, 128L, 255L, 256L, 65535L, 65536L, -1L, -32L, -33L, -128L,
              -129L, -32768L, -32769L, .Machine$integer.max, -.Machine$integer.max, NA),
@@ -142,8 +130,6 @@ mixed_value <- function() {
     zz = I("boxed"), aa = c(b = 1L, a = 2L)
   )
 }
-
-utc <- function(secs) structure(secs, class = c("POSIXct", "POSIXt"), tzone = "UTC")
 
 # A value exercising every Stage 4 encoder path, for the second
 # cross-platform fixture: each timestamp layout and its boundaries, Dates,

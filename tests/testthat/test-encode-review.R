@@ -237,7 +237,7 @@ test_that("a string marked \"bytes\" is refused in every shape (#55)", {
 # ---- interrupts ------------------------------------------------------------------
 
 test_that("a time limit stops a long encode in each of its loops, with nothing returned (#68)", {
-  skip_heavy()
+  mp_skip_heavy()
   withr::local_language("en")
   # None of these runs R code inside the loop, so only the encoder's own
   # checks every 65,536 items can stop it. Each takes 0.15 to 0.4 s here.
@@ -336,7 +336,7 @@ test_that("a data frame without column names is refused (#82)", {
 })
 
 test_that("a time limit stops msgpack_annotate() in its C loop, with nothing returned (#82)", {
-  skip_heavy()
+  mp_skip_heavy()
   withr::local_language("en")
   # The .Call itself, not msgpack_annotate(): the R code after it would hit
   # the limit too, so only a value from C shows that C stopped.

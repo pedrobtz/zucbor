@@ -318,7 +318,7 @@ test_that("limits apply to decoding as to validation", {
 })
 
 test_that("decoding is clean under gctorture", {
-  skip_heavy()
+  mp_skip_heavy()
   inputs <- c("93 01 a1 61 c3", "82 a1 61 92 01 c0 a1 62 81 01 02",
               "92 cf ff ff ff ff ff ff ff ff 01", "81 c4 01 00 d4 05 01",
               "93 c2 cb 3f f8 00 00 00 00 00 00 90")

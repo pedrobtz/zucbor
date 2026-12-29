@@ -80,7 +80,7 @@ test_that("Python reads the encoder's golden fixtures as zumsgpack does (#83)", 
   whole <- g[g$key == "", ]
   expect_identical(whole$file, c("encode-stage3.hex", "encode-stage4.hex"))
   for (i in seq_len(nrow(whole))) {
-    bytes <- hex_raw(paste(readLines(test_path("fixtures", whole$file[i])), collapse = " "))
+    bytes <- hex_raw(paste(readLines(test_path("fixtures", "msgpack", whole$file[i])), collapse = " "))
     expect_identical(canon_decode(bytes), whole$canon[i], info = whole$file[i])
   }
 })
@@ -93,7 +93,7 @@ test_that("Python reads in the golden fixtures the R values they encode (#83)", 
   local_mocked_s3_method("as_msgpack", "zmp_test_point", function(x, ...)
     msgpack_ext(7, as.raw(c(unclass(x)$a, 2L))))
   g <- golden_decodings()
-  values <- list("encode-stage3.hex" = mixed_value(), "encode-stage4.hex" = mixed_value_4())
+  values <- list("encode-stage3.hex" = mp_mixed_value(), "encode-stage4.hex" = mixed_value_4())
   compared <- 0L
   for (f in names(values)) {
     v <- values[[f]]
@@ -110,6 +110,6 @@ test_that("Python reads in the golden fixtures the R values they encode (#83)", 
       compared <- compared + 1L
     }
   }
-  # Every entry but mixed_value()$map.
-  expect_identical(compared, length(mixed_value()) - 1L + length(mixed_value_4()))
+  # Every entry but mp_mixed_value()$map.
+  expect_identical(compared, length(mp_mixed_value()) - 1L + length(mixed_value_4()))
 })

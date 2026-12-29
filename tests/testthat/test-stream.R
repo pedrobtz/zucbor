@@ -224,7 +224,7 @@ test_that("an empty stream reads nothing", {
 })
 
 test_that("a million objects from a connection are each passed on, none kept (#86)", {
-  skip_heavy()
+  mp_skip_heavy()
   # 10^6 small maps from a connection: nothing accumulates, so the count
   # comes back without the stream ever being held as R values.
   one <- msgpack_encode(list(t = "x", v = 1L))
@@ -238,7 +238,7 @@ test_that("a million objects from a connection are each passed on, none kept (#8
 })
 
 test_that("an interrupt during a stream read unwinds (#85)", {
-  skip_heavy()
+  mp_skip_heavy()
   withr::local_language("en")
   # One object of 1.5 million empty maps, then 1:3: each runs once per
   # object, so it is the C checks inside the stream's checks and its build

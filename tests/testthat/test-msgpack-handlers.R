@@ -108,13 +108,13 @@ test_that("a method on a map key runs exactly once", {
 test_that("the second cross-platform fixture is byte-identical", {
   local_mocked_s3_method("as_msgpack", "zmp_test_point", function(x, ...)
     msgpack_ext(7, as.raw(c(unclass(x)$a, 2L))))
-  want <- readLines(test_path("fixtures", "encode-stage4.hex"))
+  want <- readLines(test_path("fixtures", "msgpack", "encode-stage4.hex"))
   expect_identical(raw_hex(msgpack_encode(mixed_value_4())), paste(want, collapse = " "))
   # Stage 3's fixture is unchanged (test-encode.R checks its bytes).
 })
 
 test_that("an interrupt while handlers are in use unwinds, and the input then decodes (#85)", {
-  skip_heavy()
+  mp_skip_heavy()
   withr::local_language("en")
   # A handled ext first and last, around 1.5 million empty maps: the
   # handler is the only R code, and it runs twice, so it is the C checks

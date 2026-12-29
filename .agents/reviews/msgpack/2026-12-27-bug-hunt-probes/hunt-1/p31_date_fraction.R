@@ -1,0 +1,3 @@
+source("<W>/hunt-1/common.R")
+d <- list(`as.Date(Sys.time())` = as.Date(.POSIXct(1767268800 + 3600 * 5.5, "UTC")), `seq(d1, d2, length.out = 4)[2]` = seq(as.Date("2026-01-01"), as.Date("2026-01-02"), length.out = 4)[2], `mean(two dates)` = mean(as.Date(c("2026-01-01", "2026-01-02"))), `as.Date(45000.75, origin = '1899-12-30')` = as.Date(45000.75, origin = "1899-12-30"), `negative fraction as.Date(-0.25)` = as.Date(-0.25))
+for (n in names(d)) { x <- d[[n]]; b <- msgpack_encode(x); cat(sprintf("%-42s prints %s (unclass %s) -> decodes to %s\n", n, format(x), format(unclass(x)), format(msgpack_decode(b), "%Y-%m-%d %H:%M:%S %Z"))) }

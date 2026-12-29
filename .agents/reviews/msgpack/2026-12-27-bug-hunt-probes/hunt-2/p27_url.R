@@ -1,0 +1,13 @@
+source("common.R")
+sig <- function(r) if (inherits(r, "caught")) sprintf("<%s%s> %s", r$class, if (!is.null(r$status)) paste0(" ", r$status, " @", format(r$offset)) else "", r$msg) else paste(substr(paste(deparse(r, width.cutoff = 100), collapse = ""), 1, 100))
+u <- "http://127.0.0.1:47390/"
+p <- function(label, r) cat(sprintf("%-52s %s\n", label, substr(sig(r), 1, 220)))
+p("http URL, one object", try1(msgpack_read(paste0(u, "one.msgpack"))))
+p("HTTP:// upper-case scheme", try1(msgpack_read(sub("^http", "HTTP", paste0(u, "one.msgpack")))))
+p("404", try1(suppressWarnings(msgpack_read(paste0(u, "nope.msgpack")))))
+p("max_size = 3 on a 4-byte body", try1(msgpack_read(paste0(u, "one.msgpack"), max_size = 3)))
+r <- try1(msgpack_read_seq(paste0(u, "seq.msgpack"))); p("read_seq over http (90,000 objects)", if (inherits(r, "caught")) r else length(r))
+n <- 0; r <- try1(msgpack_read_seq(paste0(u, "seq.msgpack"), each = function(v) n <<- n + 1)); p("read_seq each over http", r)
+r <- try1(msgpack_read_seq(paste0(u, "seq.msgpack"), each = function(v) NULL, max_size = 2)); p("each over http, max_size = 2 (per object)", r)
+r <- try1(msgpack_read_seq(paste0(u, "seq.msgpack"), max_size = 1000)); p("read_seq over http, max_size = 1000 (whole)", r)
+r <- try1(msgpack_read_seq(paste0(u, "xzlike.msgpack"))); p("xz-magic sequence over http (no sniffing on url())", r)

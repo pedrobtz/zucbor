@@ -1,0 +1,36 @@
+# Mutation testing of the R-free check phase (roadmap Stage 9): Mull changes
+# zmp_walk.c, zmp_head.c and zmp_status.c one operator at a time, and
+# fuzz/mutation_check.c must notice. It knows the answers rather than only
+# surviving: every suite encoding passes in every mode and each of its
+# proper prefixes is truncation, Python's objects pass, and each hostile
+# input, guard input and limit boundary gets its known status and offset.
+# The build, the encoder and the R glue are loaded by R and can't be run by
+# mull-runner; their oracles are the R suite's. Reported, never gated: the
+# survivors want reading. Slow, so weekly and on dispatch only. A run that
+# reports no mutants only warns: r-actions' mutation.yml (v1.57.0) takes no
+# minimum count, so read the summary's total (189 in zmp_walk.c on
+# 2026-12-26) (#89).
+on:
+  schedule:
+    - cron: "28 7 * * 6"
+  workflow_dispatch:
+
+name: mutation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    uses: pedrobtz/r-actions/.github/workflows/mutation.yml@v1
+    with:
+      build: sh tools/ci/mutation-build.sh
+      tests: fuzz/build/mutation_check
+      include: |
+        .*/src/zmp_walk\.c
+        .*/src/zmp_head\.c
+        .*/src/zmp_status\.c

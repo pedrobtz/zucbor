@@ -19,7 +19,7 @@
 #' key is compared by its encoded bytes.
 #'
 #' MessagePack defines no canonical form, so there is no `deterministic`
-#' argument: zumsgpack's encoder follows rules of its own (see
+#' argument: zucbor's encoder follows rules of its own (see
 #' [msgpack_encode()]), which a decoder is not entitled to expect.
 #'
 #' @param x A raw vector.

@@ -23,7 +23,7 @@ not know, and encodes what the method returns. A data frame column of
 such a class goes through \code{as_msgpack()} once, whole, as the same vector
 in a list would; the result must have one element per row, and row \emph{i}
 is its element \emph{i}. A method returns
-something zumsgpack can encode: often a \code{\link[=msgpack_ext]{msgpack_ext()}} carrying the
+something zucbor can encode: often a \code{\link[=msgpack_ext]{msgpack_ext()}} carrying the
 value's bytes under an extension type of the caller's choosing, or a
 plain list or vector. The default method returns \code{x} unchanged, so an
 object without a method is encoded as its underlying type, except as a
@@ -35,7 +35,7 @@ The method's result is not passed to \code{as_msgpack()} again, though its
 elements are, so a chain of methods cannot loop; a method that returns
 an object of the class it was given is an error. Classes the encoder
 writes itself (\code{POSIXct}, \code{Date}, \code{factor}, \code{data.frame} and the
-zumsgpack value classes) never reach \code{as_msgpack()}. \code{\link[=I]{I()}} alone does not
+MessagePack value classes) never reach \code{as_msgpack()}. \code{\link[=I]{I()}} alone does not
 count as a class. An S4 object goes through \code{as_msgpack()} too, and is
 refused as \code{zumsgpack_unsupported_type} unless a method converts it:
 written as its underlying type, it would lose its slots.

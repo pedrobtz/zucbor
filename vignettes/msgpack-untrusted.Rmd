@@ -15,12 +15,12 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 MessagePack usually arrives from somewhere you do not control: a network
-peer, a log shipper, a message queue. zumsgpack treats every input as
+peer, a log shipper, a message queue. zucbor treats every input as
 hostile, and this vignette shows what that means in practice. It assumes
-you have done `vignette("zumsgpack")`.
+you have done `vignette("msgpack", package = "zucbor")`.
 
 ```{r}
-library(zumsgpack)
+library(zucbor)
 hex <- function(h) as.raw(strtoi(substring(h, seq(1, nchar(h), 2), seq(2, nchar(h), 2)), 16L))
 ```
 
@@ -80,7 +80,7 @@ differently from "malformed".
 
 Two parsers that disagree about a map with the same key twice -- one keeps
 the first, the other the last -- can be made to see different messages in
-the same bytes. zumsgpack refuses such maps, comparing keys by value: the
+the same bytes. zucbor refuses such maps, comparing keys by value: the
 integer 1 written in one byte and in three is the same key.
 
 ```{r}
@@ -130,4 +130,4 @@ msgpack_annotate(msgpack_encode(list(alg = -7L, kid = "11", ts = as.POSIXct(0, t
 
 Every condition class and the fields it carries are listed in
 `?zumsgpack-conditions`, and what each value decodes to is in [How
-MessagePack maps to R](https://pedrobtz.github.io/zumsgpack/articles/mapping.html).
+MessagePack maps to R](https://pedrobtz.github.io/zucbor/articles/msgpack-mapping.html).

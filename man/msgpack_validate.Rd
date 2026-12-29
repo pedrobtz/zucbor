@@ -59,7 +59,7 @@ are a \code{str} and a \code{bin} with the same bytes. An array or map used as a
 key is compared by its encoded bytes.
 
 MessagePack defines no canonical form, so there is no \code{deterministic}
-argument: zumsgpack's encoder follows rules of its own (see
+argument: zucbor's encoder follows rules of its own (see
 \code{\link[=msgpack_encode]{msgpack_encode()}}), which a decoder is not entitled to expect.
 }
 \examples{

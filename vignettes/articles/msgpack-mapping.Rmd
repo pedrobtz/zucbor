@@ -10,10 +10,10 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{r}
-library(zumsgpack)
+library(zucbor)
 ```
 
-This article is for readers who have done `vignette("zumsgpack")` and want
+This article is for readers who have done `vignette("msgpack", package = "zucbor")` and want
 to know what they will get back: what each MessagePack type becomes in R,
 what each R value is written as, and which conversions do not round-trip.
 The complete tables are "MessagePack to R" in `?msgpack_decode` and "R to
@@ -162,8 +162,8 @@ msgpack_decode(msgpack_encode(list(e, e)), ext_handlers = list("5" = rawToChar))
 ```
 
 The encoding half is the `as_msgpack()` generic: a method for your class
-returns something zumsgpack can encode, often a `msgpack_ext()`. "Send a
-type of your own" in [Recipes](examples.html) does both halves for a
+returns something zucbor can encode, often a `msgpack_ext()`. "Send a
+type of your own" in [Recipes](msgpack-examples.html) does both halves for a
 class of its own.
 
 ## Tables
@@ -203,5 +203,5 @@ frame with its columns in sorted order. A factor comes back as its labels:
 msgpack_decode(msgpack_encode(factor(c("low", "high", "low"))))
 ```
 
-For input you do not control, see `vignette("untrusted")`; for worked
-protocol tasks, see [Recipes](examples.html).
+For input you do not control, see `vignette("msgpack-untrusted", package = "zucbor")`; for worked
+protocol tasks, see [Recipes](msgpack-examples.html).

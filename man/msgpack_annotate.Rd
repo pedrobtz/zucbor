@@ -33,7 +33,7 @@ value and element, or \code{Inf}.}
 \value{
 A character vector of class \code{msgpack_annotation}, one element per
 line; it prints as the lines. Offsets are decimal and 0-based, as
-zumsgpack's conditions report them.
+the MessagePack conditions report them.
 }
 \description{
 Shows where every byte of \code{x} went: one line per head, with its offset,

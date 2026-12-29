@@ -18,7 +18,7 @@
 #' @inheritParams msgpack_validate
 #' @return A character vector of class `msgpack_annotation`, one element per
 #'   line; it prints as the lines. Offsets are decimal and 0-based, as
-#'   zumsgpack's conditions report them.
+#'   the MessagePack conditions report them.
 #' @export
 #' @examples
 #' msgpack_annotate(msgpack_encode(list(a = 1L, b = c("x", "y"))))

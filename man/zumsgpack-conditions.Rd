@@ -2,10 +2,11 @@
 % Please edit documentation in R/msgpack-conditions.R
 \name{zumsgpack-conditions}
 \alias{zumsgpack-conditions}
-\title{Conditions raised by zumsgpack}
+\title{Conditions raised by the MessagePack functions}
 \description{
-Every error zumsgpack raises carries a condition class, so it can be
-caught by kind rather than by matching the message, which may change.
+Every error the MessagePack functions raise carries a condition class,
+so it can be caught by kind rather than by matching the message, which
+may change.
 Every class below inherits from \code{zumsgpack_error}.
 }
 \details{

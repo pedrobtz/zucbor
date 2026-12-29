@@ -41,7 +41,7 @@
 #' 2^-22 s near 2026; a handler for `"-1"` can keep the fields exactly.
 #'
 #' @section Extension handlers:
-#' `ext_handlers` gives meaning to extension types zumsgpack does not
+#' `ext_handlers` gives meaning to extension types zucbor does not
 #' convert, or replaces the timestamp conversion. Each handler is called
 #' with the ext's payload as a raw vector -- an ext has no structure beyond
 #' its bytes -- and its result takes the ext's place:

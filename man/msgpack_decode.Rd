@@ -130,7 +130,7 @@ is a double, so nanoseconds are kept only to double precision, about
 
 \section{Extension handlers}{
 
-\code{ext_handlers} gives meaning to extension types zumsgpack does not
+\code{ext_handlers} gives meaning to extension types zucbor does not
 convert, or replaces the timestamp conversion. Each handler is called
 with the ext's payload as a raw vector -- an ext has no structure beyond
 its bytes -- and its result takes the ext's place:

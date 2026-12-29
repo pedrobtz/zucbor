@@ -70,7 +70,7 @@ wrapped in \code{\link[=I]{I()}} or \code{auto_unbox = FALSE}. A matrix is a fla
 column-major order. A data frame is an array with one map per row, keyed
 by the column names; \code{NA} is \code{nil}, and row names are not written,
 though they give the number of rows, which every column must match. An
-object whose class zumsgpack does not know goes through \code{\link[=as_msgpack]{as_msgpack()}}
+object whose class zucbor does not know goes through \code{\link[=as_msgpack]{as_msgpack()}}
 first, so a method can say how to write it; without one it is written as
 its underlying type. A data frame column of such a class goes through it
 once, whole, and must come back with one element per row; a list column
@@ -109,7 +109,7 @@ that encode identically are \code{zumsgpack_duplicate_key}.
 \section{Deterministic encoding}{
 
 MessagePack's specification says only that an encoder should use the
-smallest integer form. zumsgpack always writes:
+smallest integer form. zucbor always writes:
 \enumerate{
 \item the smallest form of every integer and of every length and count;
 \item \verb{float 64} for every non-integral double, or with
@@ -124,7 +124,7 @@ to whole nanoseconds by one rule: the seconds by \code{floor()}, the
 fraction rounded to the nearest nanosecond, a carry at 10^9.
 }
 
-These are zumsgpack's rules, not the format's: another decoder is not
+These are zucbor's rules, not the format's: another decoder is not
 entitled to expect them, and \code{\link[=msgpack_validate]{msgpack_validate()}} does not check for
 them. They make the output byte-identical across calls, sessions and
 platforms, which a signature or a content hash over the bytes needs.

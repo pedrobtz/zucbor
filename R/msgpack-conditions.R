@@ -1,10 +1,11 @@
 # The condition hierarchy of design section 11. The class is the contract:
 # callers branch on it and on the fields below, never on the message.
 
-#' Conditions raised by zumsgpack
+#' Conditions raised by the MessagePack functions
 #'
-#' Every error zumsgpack raises carries a condition class, so it can be
-#' caught by kind rather than by matching the message, which may change.
+#' Every error the MessagePack functions raise carries a condition class,
+#' so it can be caught by kind rather than by matching the message, which
+#' may change.
 #' Every class below inherits from `zumsgpack_error`.
 #'
 #' \describe{

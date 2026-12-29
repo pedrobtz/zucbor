@@ -10,12 +10,12 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{r}
-library(zumsgpack)
+library(zucbor)
 ```
 
 Each recipe answers one task that comes up when a protocol speaks
 MessagePack, and can be read on its own. They assume you have done
-`vignette("zumsgpack")`, and use functions and arguments it introduces.
+`vignette("msgpack", package = "zucbor")`, and use functions and arguments it introduces.
 
 ## Keep a timestamp's nanoseconds
 
@@ -113,15 +113,16 @@ x[-seq_len(r$consumed)]
 
 ## Switch between MessagePack and CBOR
 
-zumsgpack follows zucbor's design: the same check-then-build decoder, the
-same limits, the same mapping to R and the same deterministic encoder. A
-protocol that can speak either changes a prefix:
+The MessagePack functions follow the design of zucbor's CBOR ones: the
+same check-then-build decoder, the same limits, the same mapping to R and
+the same deterministic encoder. A protocol that can speak either changes a
+prefix:
 
-```{r, eval = requireNamespace("zucbor", quietly = TRUE)}
+```{r}
 x <- list(alg = -7L, kid = "11", when = as.POSIXct(0, tz = "UTC"))
-str(zucbor::cbor_decode(zucbor::cbor_encode(x)))
+str(cbor_decode(cbor_encode(x)))
 str(msgpack_decode(msgpack_encode(x)))
 ```
 
-How each value maps is in [How MessagePack maps to R](mapping.html), and
-how to bound what an input can cost is in `vignette("untrusted")`.
+How each value maps is in [How MessagePack maps to R](msgpack-mapping.html), and
+how to bound what an input can cost is in `vignette("msgpack-untrusted", package = "zucbor")`.

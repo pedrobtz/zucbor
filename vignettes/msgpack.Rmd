@@ -1,11 +1,11 @@
 ---
-title: "Get started with zumsgpack"
+title: "Get started with MessagePack"
 description: >
   Encode a record as MessagePack, read its bytes, decode it back, and
   write records to a file and read them back, one at a time or as a table.
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Get started with zumsgpack}
+  %\VignetteIndexEntry{Get started with MessagePack}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -15,7 +15,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{r setup}
-library(zumsgpack)
+library(zucbor)
 ```
 
 MessagePack is a binary format: every value is written as a **head**, one
@@ -79,9 +79,9 @@ its elements agree.
 str(msgpack_decode(b))
 ```
 
-A value R has no type for comes back as one of zumsgpack's own classes:
+A value R has no type for comes back as one of zucbor's own classes:
 a map whose keys are not all strings as a **`msgpack_map`**, an extension
-type zumsgpack does not convert as a `msgpack_ext`, and an integer beyond
+type zucbor does not convert as a `msgpack_ext`, and an integer beyond
 2^53, which a double cannot hold exactly, as a `msgpack_bigint`. A
 `msgpack_map` keeps its keys as they are, and `msgpack_map()` builds one
 to write such a map. It prints each value under its key, here the
@@ -108,7 +108,7 @@ msgpack_validate(b[-length(b)])
 **Limits** bound what an input may cost. Each has a default, so a call
 that sets none is bounded too. The record holds 11 objects, counting the
 map, its four keys, its four values and the two elements of the array,
-so `max_items = 10` refuses it. Every error zumsgpack raises has a class
+so `max_items = 10` refuses it. Every error zucbor raises has a class
 that inherits from `zumsgpack_error`, so you can catch it by kind, here
 as a `zumsgpack_limit_error`.
 
@@ -185,16 +185,16 @@ unlink(path)
 
 ## Where next
 
-- `vignette("untrusted")`, Decode untrusted MessagePack: what the check
+- `vignette("msgpack-untrusted", package = "zucbor")`, Decode untrusted MessagePack: what the check
   covers, the four limits and their defaults, duplicate keys, and reading
   a stream from a network peer.
-- [How MessagePack maps to R](https://pedrobtz.github.io/zumsgpack/articles/mapping.html):
+- [How MessagePack maps to R](https://pedrobtz.github.io/zucbor/articles/msgpack-mapping.html):
   what each type becomes in both directions, the classes for values R has
   no type for (`msgpack_map`, `msgpack_ext`, `msgpack_bigint`), and what
   does not round-trip.
-- [Recipes](https://pedrobtz.github.io/zumsgpack/articles/examples.html):
+- [Recipes](https://pedrobtz.github.io/zucbor/articles/msgpack-examples.html):
   exact nanosecond timestamps, an extension type of your own, a Fluentd
   forward stream, and MessagePack inside other framing.
-- [The reference index](https://pedrobtz.github.io/zumsgpack/reference/index.html):
-  every function and argument. `?zumsgpack` says what the package leaves
-  out.
+- [The reference index](https://pedrobtz.github.io/zucbor/reference/index.html):
+  every function and argument. `?zucbor` says what the MessagePack
+  functions leave out.

@@ -25,7 +25,10 @@ if $CC $FLAGS "$WORK/canary.c" 2>/dev/null; then
 fi
 
 fail=0
-for f in src/*.c; do
+# The CBOR C (zu_*) and the shared init.c. The MessagePack C (zmp_*) reads
+# zufast's and zubin's headers and has its own gate, tools/msgpack/run-lint,
+# with the same flags (zucbor#137).
+for f in src/init.c src/zu_*.c; do
   extra=""
   # init.c casts each entry point to DL_FUNC, the registration idiom Writing R
   # Extensions prescribes; -Wextra's function-cast check rejects it by design.

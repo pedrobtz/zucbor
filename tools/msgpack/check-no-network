@@ -1,7 +1,7 @@
 #!/bin/sh
 # No test opens a network connection (roadmap Stage 7): the suite runs on
 # CRAN machines and in sandboxes, and the fixtures exist so it never needs
-# to. tools/update-fixtures and tools/run-conformance are where the network
+# to. tools/msgpack/update-fixtures and tools/msgpack/run-conformance are where the network
 # lives. Fails on any call that could reach it.
 set -eu
 PATTERN='url\(|download\.file|curl::|httr|socketConnection|make\.socket|readLines\(["'"'"']https?:|read\.(csv|table|delim)\(["'"'"']https?:'

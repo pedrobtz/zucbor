@@ -6,8 +6,8 @@
 # never in a crash; and a run that absorbed one must still get every answer
 # right, which the stopifnot() calls check.
 #
-#   Rscript tools/alloc-exercise.R
-library(zumsgpack)
+#   Rscript tools/msgpack/alloc-exercise.R
+library(zucbor)
 
 # Keys in the order the encoder sorts them (design section 8), so the
 # decoded value is identical to it.

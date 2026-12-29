@@ -1,6 +1,6 @@
 # Benchmarks against design section 16's targets. Not in CI: shared runners
-# are too noisy to gate on. Run from the package root with zumsgpack,
-# zucbor, RcppMsgPack and bench installed:  Rscript tools/benchmarks.R
+# are too noisy to gate on. Run from the package root with zucbor,
+# RcppMsgPack and bench installed:  Rscript tools/msgpack/benchmarks.R
 #
 # Each fixture is one R value, encoded once as MessagePack (zumsgpack) and
 # once as CBOR (zucbor), so both decoders read the same data. RcppMsgPack
@@ -24,21 +24,21 @@ fixtures <- list(
 )
 
 ms <- function(x) as.numeric(x) * 1000
-mp_decode <- function(b) zumsgpack::msgpack_decode(b, max_items = Inf, max_size = Inf)
+mp_decode <- function(b) zucbor::msgpack_decode(b, max_items = Inf, max_size = Inf)
 cb_decode <- function(b) zucbor::cbor_decode(b, max_items = Inf, max_size = Inf)
 rows <- list()
 for (name in names(fixtures)) {
   x <- fixtures[[name]]
-  m <- zumsgpack::msgpack_encode(x)
+  m <- zucbor::msgpack_encode(x)
   c <- zucbor::cbor_encode(x)
   r <- tryCatch(RcppMsgPack::msgpackPack(x), error = function(e) NULL)
   dec <- mark(msgpack = mp_decode(m), cbor = cb_decode(c),
               rcpp = if (!is.null(r)) RcppMsgPack::msgpackUnpack(r, simplify = TRUE),
               check = FALSE, min_iterations = 5, time_unit = "s")
-  enc <- mark(msgpack = zumsgpack::msgpack_encode(x), cbor = zucbor::cbor_encode(x),
+  enc <- mark(msgpack = zucbor::msgpack_encode(x), cbor = zucbor::cbor_encode(x),
               rcpp = RcppMsgPack::msgpackPack(x),
               check = FALSE, min_iterations = 5, time_unit = "s")
-  chk <- mark(zumsgpack::msgpack_validate(m, max_items = Inf, max_size = Inf),
+  chk <- mark(zucbor::msgpack_validate(m, max_items = Inf, max_size = Inf),
               min_iterations = 5, time_unit = "s")
   rows[[name]] <- data.frame(
     fixture = name, msgpack_kb = round(length(m) / 1024), cbor_kb = round(length(c) / 1024),

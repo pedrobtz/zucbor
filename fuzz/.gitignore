@@ -1,3 +1,6 @@
 corpus/
 seeds/
 artifacts/
+msgpack/build/
+msgpack/probe
+msgpack/*.dSYM

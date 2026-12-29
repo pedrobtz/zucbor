@@ -22,7 +22,7 @@
  * would not otherwise report.
  *
  * The hostile answers are the ones test-limits.R, test-validate.R,
- * test-stream.R and tools/run-mutation-check assert through R and the
+ * test-stream.R and tools/msgpack/run-mutation-check assert through R and the
  * probe. Run from the package root:
  *
  *   mutation_check [suite.tsv [python.tsv]]
@@ -281,7 +281,7 @@ typedef struct {
 #define I 1000000
 
 static const hostile_case cases[] = {
-    /* Design section 15's list, as tools/fuzz-seeds.py writes it. */
+    /* Design section 15's list, as tools/msgpack/fuzz-seeds.py writes it. */
     {"dd ff ff ff ff", ZMP_MODE_ONE, 0, D, I, "ZMP_ERR_TRUNCATED 0", 0},
     {"df ff ff ff ff", ZMP_MODE_ONE, 0, D, I, "ZMP_ERR_TRUNCATED 0", 0},
     {"db ff ff ff ff 61 62", ZMP_MODE_ONE, 0, D, I, "ZMP_ERR_TRUNCATED 0", 0},
@@ -322,7 +322,7 @@ static const hostile_case cases[] = {
     {"91 d4 05 00", ZMP_MODE_ONE, 0, 1, I, "ZMP_ERR_DEPTH_LIMIT 1", 0},
     {"91 d4 05 00", ZMP_MODE_ONE, 0, 2, I, "ok 1 4", 0},
     {"d4 05 00", ZMP_MODE_ONE, 0, 1, I, "ok 1 3", 0},
-    /* The rest of tools/run-mutation-check's guard cases. */
+    /* The rest of tools/msgpack/run-mutation-check's guard cases. */
     {"db ff ff ff ff 61", ZMP_MODE_ONE, 0, D, I, "ZMP_ERR_TRUNCATED 0", 0},
     {"93 01 02 03", ZMP_MODE_STREAM, 0, D, I, "ZMP_ERR_SIZE_LIMIT 0", 3},
 
@@ -581,8 +581,8 @@ static void check_plans(void)
 
 int main(int argc, char **argv)
 {
-    const char *suite = argc > 1 ? argv[1] : "tests/testthat/fixtures/msgpack-test-suite.tsv";
-    const char *python = argc > 2 ? argv[2] : "tests/testthat/fixtures/python-msgpack.tsv";
+    const char *suite = argc > 1 ? argv[1] : "tests/testthat/fixtures/msgpack/msgpack-test-suite.tsv";
+    const char *python = argc > 2 ? argv[2] : "tests/testthat/fixtures/msgpack/python-msgpack.tsv";
     check_statuses();
     int s = check_file(suite, 0);
     int p = check_file(python, 1);

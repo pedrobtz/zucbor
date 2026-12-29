@@ -2,13 +2,13 @@
 # the stages have built so far, with base R only: the sanitizer containers
 # carry no testthat (native-checks.yaml). Grows with each stage.
 #
-#   Rscript tools/sanitizer-exercise.R
-library(zumsgpack)
-source(file.path("tools", "fuzz-seeds.R"))
+#   Rscript tools/msgpack/sanitizer-exercise.R
+library(zucbor)
+source(file.path("tools", "msgpack", "fuzz-seeds.R"))
 
-seeds <- c(zmp_suite_seeds(file.path("tests", "testthat", "fixtures",
+seeds <- c(zmp_suite_seeds(file.path("tests", "testthat", "fixtures", "msgpack",
                                      "msgpack-test-suite.tsv")),
-           zmp_python_seeds(file.path("tests", "testthat", "fixtures",
+           zmp_python_seeds(file.path("tests", "testthat", "fixtures", "msgpack",
                                       "python-msgpack.tsv")),
            zmp_hostile())
 n <- 0L
@@ -74,11 +74,11 @@ for (i in 1:200) {
 # Stage 5: every seed as a prefix, and the seeds back to back as a stream
 # in blocks of 1, 3 and 7 bytes, faults included.
 for (x in seeds) tryCatch(msgpack_decode_prefix(c(x, as.raw(0xc1))), zumsgpack_error = function(e) NULL)
-stream_opts <- zumsgpack:::zmp_read_options(.mode = 3L, .max_size = 64 * 1024^2, .call = NULL)
+stream_opts <- zucbor:::zmp_read_options(.mode = 3L, .max_size = 64 * 1024^2, .call = NULL)
 bytes <- unlist(seeds[seq(1, length(seeds), by = 3)])
 for (chunk in c(1L, 3L, 7L)) {
   con <- rawConnection(bytes)
-  tryCatch(zumsgpack:::zmp_read_stream(con, function(v) NULL, stream_opts, NULL, chunk),
+  tryCatch(zucbor:::zmp_read_stream(con, function(v) NULL, stream_opts, NULL, chunk),
            zumsgpack_error = function(e) NULL)
   close(con)
 }
@@ -99,9 +99,9 @@ faults <- list(
 for (f in faults) {
   for (chunk in c(1L, 7L, 65536L)) {
     con <- rawConnection(c(good, f[[1L]]))
-    opts <- do.call(zumsgpack:::zmp_read_options, c(f[[2L]], list(.mode = 3L, .max_size = 64 * 1024^2,
+    opts <- do.call(zucbor:::zmp_read_options, c(f[[2L]], list(.mode = 3L, .max_size = 64 * 1024^2,
                                                                   .call = NULL)))
-    tryCatch(zumsgpack:::zmp_read_stream(con, function(v) NULL, opts, NULL, chunk),
+    tryCatch(zucbor:::zmp_read_stream(con, function(v) NULL, opts, NULL, chunk),
              zumsgpack_error = function(e) NULL)
     close(con)
   }

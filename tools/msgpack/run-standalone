@@ -6,9 +6,9 @@
 set -eu
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-${PYTHON:-python3} -I tools/fuzz-seeds.py "$WORK/seeds"
+${PYTHON:-python3} -I tools/msgpack/fuzz-seeds.py "$WORK/seeds"
 STANDALONE_CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
-  tools/build-standalone "$WORK/probe"
+  tools/msgpack/build-standalone "$WORK/probe"
 for mode in "" --seq --prefix --stream --dup; do
   # One process per mode; the arena is reset after each input.
   if ! "$WORK/probe" $mode "$WORK"/seeds/* > "$WORK/out.txt" 2>&1; then

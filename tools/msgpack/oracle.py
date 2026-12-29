@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # The oracle (design section 15): Python's msgpack decodes every object in
-# the table tools/conformance.R wrote and must print the same canonical form
+# the table tools/msgpack/conformance.R wrote and must print the same canonical form
 # zumsgpack did. A difference is allowed only when a rule in
-# tools/conformance-baselines.tsv attributes it, and the number each rule
+# tools/msgpack/conformance-baselines.tsv attributes it, and the number each rule
 # attributes must equal its baseline exactly: a rule that stops matching
 # fails as surely as a new difference, so a baseline cannot hide anything
 # by being generous (zuxml's W3C harness, zucbor's run-conformance).
 #
-#   python3 -I tools/oracle.py <table.tsv> <baselines.tsv>
+#   python3 -I tools/msgpack/oracle.py <table.tsv> <baselines.tsv>
 import csv
 import os
 import sys

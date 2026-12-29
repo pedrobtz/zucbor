@@ -1,5 +1,5 @@
 /* The canary (roadmap Stage 7): the same check, the same build, and a
- * planted crash on any input it accepts. tools/run-fuzz requires it to
+ * planted crash on any input it accepts. tools/msgpack/run-fuzz requires it to
  * crash before any real target runs, so a harness that never reaches the
  * check phase -- a broken build, a sanitizer that is not linked, seeds that
  * are never fed -- cannot pass for a clean run. */

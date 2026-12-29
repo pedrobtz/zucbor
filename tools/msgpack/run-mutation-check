@@ -5,8 +5,8 @@
 # rebuilt with ASan and UBSan, and the guard's hostile input must then get a
 # different answer: another status or offset, or a crash. A mutant that
 # equals the original is refused rather than passed, which is how zucbor's
-# first mutation script once passed vacuously. Every marker in src/ must
-# have a case here, and every case a marker. Run from the package root;
+# first mutation script once passed vacuously. Every marker in src/zmp_*.c
+# must have a case here, and every case a marker. Run from the package root;
 # needs a C compiler, Rscript (for zufast's include path) and Python 3.
 import os
 import re
@@ -54,7 +54,7 @@ def disable(line, name):
 
 def build(src_dir, out):
     env = dict(os.environ, SRC_DIR=src_dir, STANDALONE_CFLAGS=SAN)
-    subprocess.run(["tools/build-standalone", out], check=True, env=env,
+    subprocess.run(["tools/msgpack/build-standalone", out], check=True, env=env,
                    stdout=subprocess.DEVNULL)
 
 
@@ -67,8 +67,10 @@ def answer(probe, path, opts):
 
 def main():
     markers = {}
+    # The MessagePack check phase's files: src/zu_*.c are CBOR's, whose
+    # guards tools/run-mutation-check proves (zucbor#137).
     for f in sorted(os.listdir("src")):
-        if not f.endswith(".c"):
+        if not (f.startswith("zmp_") and f.endswith(".c")):
             continue
         for k, line in enumerate(open(os.path.join("src", f), encoding="utf-8")):
             m = re.search(r"/\* GUARD: ([a-z0-9-]+) \*/", line)

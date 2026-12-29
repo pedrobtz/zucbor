@@ -2,7 +2,7 @@
  * runtime (Apple's): build with ASan and UBSan alone, then each named file
  * runs once, and with ZMP_MUTATE=n also n random mutations of each (bit
  * flips, byte changes, insertions, deletions, truncations, splices of two
- * inputs) from a fixed seed, so a replay is repeatable. tools/run-fuzz
+ * inputs) from a fixed seed, so a replay is repeatable. tools/msgpack/run-fuzz
  * --replay uses it.
  *
  * Every input the target sees is in a malloc() of exactly its size, as

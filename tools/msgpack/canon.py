@@ -1,5 +1,5 @@
 # The canonical text form of a decoded MessagePack value, shared with R
-# (tools/canon.R and tests/testthat/helper-canon.R write the same): two
+# (tools/msgpack/canon.R and tests/testthat/helper-canon.R write the same): two
 # implementations agree on a value exactly when they print the same text.
 #
 #   nil        null            true, false   true, false

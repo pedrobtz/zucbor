@@ -1,15 +1,15 @@
 #!/bin/sh
-# Fail if the built shared object exports anything but R_init_zumsgpack
+# Fail if the built shared object exports anything but R_init_zucbor
 # (design section 14, family rule R3), or references symbols R CMD check
 # objects to: output to the console (stdout, stderr, printf, puts, putchar)
 # or ending the process (abort, exit, _exit, and assert(), which reaches
 # them). Run it on an R CMD INSTALL build: devtools::load_all() compiles
 # with -UNDEBUG, which keeps assert()s in.
 #
-# Usage: tools/check-symbols [path/to/zumsgpack.so]  (default: src/zumsgpack.so)
+# Usage: tools/msgpack/check-symbols [path/to/zucbor.so]  (default: src/zucbor.so)
 set -eu
 
-SO="${1:-src/zumsgpack.so}"
+SO="${1:-src/zucbor.so}"
 [ -f "$SO" ] || { echo "no shared object at $SO; build the package first" >&2; exit 2; }
 
 # Leading underscores differ by platform (_printf on macOS), and __stdoutp /
@@ -28,12 +28,12 @@ fi
 
 # Defined, external text symbols: only the init function may be visible.
 exported=$(nm -g --defined-only "$SO" 2>/dev/null | awk '$2 == "T" {print $3}' \
-  | sed 's/^_//' | grep -v '^R_init_zumsgpack$' || true)
+  | sed 's/^_//' | grep -v '^R_init_zucbor$' || true)
 if [ -n "$exported" ]; then
-  echo "FAIL: $SO exports symbols other than R_init_zumsgpack:" >&2
+  echo "FAIL: $SO exports symbols other than R_init_zucbor:" >&2
   echo "$exported" | sed 's/^/  /' >&2
   fail=1
 fi
 
 [ $fail = 0 ] || exit 1
-echo "==> $SO: exports only R_init_zumsgpack; no console-output or process-exit symbols"
+echo "==> $SO: exports only R_init_zucbor; no console-output or process-exit symbols"

@@ -4,19 +4,19 @@
 # msgpack wrote, and the hostile inputs of design section 15. Python 3's
 # standard library only, so it runs where R does not: r-actions' fuzz and
 # mutation runners have no R (roadmap Stage 9). It is the generator for
-# tools/run-fuzz, tools/run-standalone, fuzz.yaml and the mutation driver.
+# tools/msgpack/run-fuzz, tools/msgpack/run-standalone, fuzz.yaml and the mutation driver.
 #
-# tools/fuzz-seeds.R is its twin for tools/sanitizer-exercise.R, which runs
-# in the ASan containers with base R and nothing else; tools/check-seeds
+# tools/msgpack/fuzz-seeds.R is its twin for tools/msgpack/sanitizer-exercise.R, which runs
+# in the ASan containers with base R and nothing else; tools/msgpack/check-seeds
 # (gates.yaml) requires the two to write the same files, byte for byte.
 #
-#   python3 -I tools/fuzz-seeds.py <dir>
+#   python3 -I tools/msgpack/fuzz-seeds.py <dir>
 import csv
 import os
 import re
 import sys
 
-FIXTURES = os.path.join("tests", "testthat", "fixtures")
+FIXTURES = os.path.join("tests", "testthat", "fixtures", "msgpack")
 
 
 def seed_hex(h):
@@ -67,7 +67,7 @@ def python_seeds(path):
 
 def main():
     if len(sys.argv) != 2:
-        sys.exit("usage: python3 -I tools/fuzz-seeds.py <dir>")
+        sys.exit("usage: python3 -I tools/msgpack/fuzz-seeds.py <dir>")
     d = sys.argv[1]
     os.makedirs(d, exist_ok=True)
     seeds = (suite_seeds(os.path.join(FIXTURES, "msgpack-test-suite.tsv"))

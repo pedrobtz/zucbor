@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Writes tests/testthat/fixtures/python-msgpack.tsv: MessagePack written by
+# Writes tests/testthat/fixtures/msgpack/python-msgpack.tsv: MessagePack written by
 # Python's msgpack at a pinned version (design section 15), one row per
 # object, with Python's own decoding of it in the canonical text form of
-# tools/canon.py. The R tests decode each row and compare, so they need no
-# Python. Run by tools/update-fixtures; usage, from the package root:
+# tools/msgpack/canon.py. The R tests decode each row and compare, so they need no
+# Python. Run by tools/msgpack/update-fixtures; usage, from the package root:
 #
-#   python3 -I tools/make-fixtures.py <output.tsv>
+#   python3 -I tools/msgpack/make-fixtures.py <output.tsv>
 import os
 import sys
 

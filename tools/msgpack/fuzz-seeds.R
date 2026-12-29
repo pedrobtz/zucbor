@@ -1,11 +1,11 @@
 # Writes the check phase's seed inputs into a directory: every encoding in
 # the test suite and each of its proper prefixes, and the hostile inputs of
-# design section 15. Base R only, for tools/sanitizer-exercise.R in the ASan
-# containers, which have no Python. tools/fuzz-seeds.py is its twin for the
+# design section 15. Base R only, for tools/msgpack/sanitizer-exercise.R in the ASan
+# containers, which have no Python. tools/msgpack/fuzz-seeds.py is its twin for the
 # runners with no R (the fuzzers, the standalone build, the mutation
-# driver); tools/check-seeds requires the two to write the same files.
+# driver); tools/msgpack/check-seeds requires the two to write the same files.
 #
-#   Rscript tools/fuzz-seeds.R <dir>
+#   Rscript tools/msgpack/fuzz-seeds.R <dir>
 
 zmp_seed_hex <- function(h) {
   h <- gsub("[^0-9a-fA-F]", "", h)
@@ -51,9 +51,9 @@ zmp_python_seeds <- function(tsv) {
 if (!interactive() && sys.nframe() == 0L) {
   dir <- commandArgs(trailingOnly = TRUE)[1]
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
-  seeds <- c(zmp_suite_seeds(file.path("tests", "testthat", "fixtures",
+  seeds <- c(zmp_suite_seeds(file.path("tests", "testthat", "fixtures", "msgpack",
                                        "msgpack-test-suite.tsv")),
-             zmp_python_seeds(file.path("tests", "testthat", "fixtures",
+             zmp_python_seeds(file.path("tests", "testthat", "fixtures", "msgpack",
                                         "python-msgpack.tsv")),
              zmp_hostile())
   for (i in seq_along(seeds))

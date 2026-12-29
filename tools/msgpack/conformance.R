@@ -1,17 +1,17 @@
-# Writes the oracle's input (tools/run-conformance): one row per object,
+# Writes the oracle's input (tools/msgpack/run-conformance): one row per object,
 # with zumsgpack's decoding of it in the canonical text form of
 # tests/testthat/helper-canon.R. Three sources:
 #
 #   suite    every encoding in kawanet/msgpack-test-suite
-#   python   every object Python's msgpack wrote (tools/make-fixtures.py)
+#   python   every object Python's msgpack wrote (tools/msgpack/make-fixtures.py)
 #   encoded  R values of every row of design section 7.1, encoded by
 #            zumsgpack, for Python to read back
 #
-#   Rscript tools/conformance.R <out.tsv>
+#   Rscript tools/msgpack/conformance.R <out.tsv>
 #
 # CONFORMANCE_CANARY=1 corrupts one row's canonical form, so that
-# tools/run-conformance can see the oracle fail before trusting it.
-library(zumsgpack)
+# tools/msgpack/run-conformance can see the oracle fail before trusting it.
+library(zucbor)
 test_path <- function(...) file.path("tests", "testthat", ...)
 source(test_path("helper-canon.R"))
 
@@ -30,7 +30,7 @@ add <- function(source, name, bytes, seq = FALSE) {
                                            hex = canon_hex(bytes), canon = c)
 }
 
-s <- utils::read.delim(test_path("fixtures", "msgpack-test-suite.tsv"),
+s <- utils::read.delim(test_path("fixtures", "msgpack", "msgpack-test-suite.tsv"),
                        colClasses = "character", quote = "", encoding = "UTF-8")
 for (i in seq_len(nrow(s)))
   add("suite", paste(s$group[i], s$case[i], s$form[i]), hex(s$hex[i]))

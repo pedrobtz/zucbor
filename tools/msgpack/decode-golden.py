@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # Writes Python's msgpack's decoding of the encoder's golden fixtures,
-# tests/testthat/fixtures/encode-stage3.hex and encode-stage4.hex (#83).
+# tests/testthat/fixtures/msgpack/encode-stage3.hex and encode-stage4.hex (#83).
 # Those files are zumsgpack's own output, so on their own they are a
 # regression oracle only; this records what another implementation reads
-# in them, in the canonical text form of tools/canon.py, one row for each
+# in them, in the canonical text form of tools/msgpack/canon.py, one row for each
 # file's whole object and one for each of its top-level entries. The R
 # tests compare against it without running Python. Run by
-# tools/update-fixtures; usage, from the package root:
+# tools/msgpack/update-fixtures; usage, from the package root:
 #
-#   python3 -I tools/decode-golden.py <fixtures-dir> <output.tsv>
+#   python3 -I tools/msgpack/decode-golden.py <fixtures-dir> <output.tsv>
 import os
 import sys
 
@@ -45,7 +45,7 @@ def unpack_one(data):
 
 def main():
     if len(sys.argv) != 3:
-        sys.exit("usage: python3 -I tools/decode-golden.py <fixtures-dir> <output.tsv>")
+        sys.exit("usage: python3 -I tools/msgpack/decode-golden.py <fixtures-dir> <output.tsv>")
     src, out = sys.argv[1], sys.argv[2]
     rows = []
     for f in FILES:

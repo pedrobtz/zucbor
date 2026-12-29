@@ -24,7 +24,9 @@ if $CC $FLAGS "$WORK/canary.c" 2>/dev/null; then
 fi
 
 fail=0
-for f in src/*.c; do
+# The MessagePack C (zmp_*) and the shared init.c; tools/run-lint holds
+# zucbor's CBOR C (zu_*) to the same flags, with TinyCBOR's include paths.
+for f in src/init.c src/zmp_*.c; do
   extra=""
   # init.c casts each entry point to DL_FUNC, the registration idiom Writing R
   # Extensions prescribes; -Wextra's function-cast check rejects it by design.
@@ -32,7 +34,7 @@ for f in src/*.c; do
   $CC $FLAGS $extra $INC "$f" || fail=1
 done
 # The R-free build of the check phase, as the fuzzers compile it.
-for f in src/zmp_walk.c src/zmp_head.c src/zmp_status.c fuzz/*.c; do
+for f in src/zmp_walk.c src/zmp_head.c src/zmp_status.c fuzz/msgpack/*.c; do
   $CC $FLAGS -DZMP_STANDALONE -Isrc -isystem "$ZUFAST" "$f" || fail=1
 done
 [ $fail = 0 ] || { echo "FAIL: warnings in project C code" >&2; exit 1; }

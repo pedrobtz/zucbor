@@ -1,6 +1,6 @@
 #!/bin/sh
-# The two seed generators agree (roadmap Stage 9): tools/fuzz-seeds.py, for
-# the runners with no R, and tools/fuzz-seeds.R, for the ASan containers
+# The two seed generators agree (roadmap Stage 9): tools/msgpack/fuzz-seeds.py, for
+# the runners with no R, and tools/msgpack/fuzz-seeds.R, for the ASan containers
 # with no Python, must write the same files, byte for byte, so the seeds
 # the fuzzer starts from are the ones the sanitizers exercise. The gate is
 # first seen to fail on a planted difference. Run from the package root;
@@ -9,8 +9,8 @@ set -eu
 PYTHON=${PYTHON:-python3}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-"$PYTHON" -I tools/fuzz-seeds.py "$WORK/py" >/dev/null
-Rscript tools/fuzz-seeds.R "$WORK/r" >/dev/null
+"$PYTHON" -I tools/msgpack/fuzz-seeds.py "$WORK/py" >/dev/null
+Rscript tools/msgpack/fuzz-seeds.R "$WORK/r" >/dev/null
 
 cp -R "$WORK/py" "$WORK/planted"
 printf '\377' >> "$WORK/planted/seed-00001"
@@ -20,7 +20,7 @@ if diff -r -q "$WORK/planted" "$WORK/r" >/dev/null; then
 fi
 
 if ! diff -r -q "$WORK/py" "$WORK/r" >&2; then
-  echo "FAIL: tools/fuzz-seeds.py and tools/fuzz-seeds.R write different seeds" >&2
+  echo "FAIL: tools/msgpack/fuzz-seeds.py and tools/msgpack/fuzz-seeds.R write different seeds" >&2
   exit 1
 fi
 echo "==> both generators write the same $(ls "$WORK/py" | wc -l | tr -d ' ') seeds"

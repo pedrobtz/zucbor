@@ -2,7 +2,7 @@
  * under the default limits. Options: --seq, --prefix, --stream for the other
  * modes, --dup to accept duplicate keys, --depth N and --items N for the
  * limits, and --size N for a stream's bytes per object. Used by
- * tools/run-mutation-check and the standalone gate. Each input is checked
+ * tools/msgpack/run-mutation-check and the standalone gate. Each input is checked
  * in a malloc() of exactly its size, so the sanitized standalone gate sees
  * a read one byte past the end (#78). */
 #include <stdio.h>

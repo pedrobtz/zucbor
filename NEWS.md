@@ -1,5 +1,14 @@
 # zucbor (development version)
 
+* `cbor_read()` and `cbor_read_seq()` read a file's bytes as they are. A file
+  that began with a compression magic number was decompressed first, so a CBOR
+  file starting with the byte string `42 5a 68` was misread, sometimes as
+  empty and without an error, though the same bytes in a raw vector or behind
+  a URL were read correctly. To read a compressed file, pass `gzfile(path)`
+  (#135).
+
+* Reading a FIFO by its path no longer warns about `raw = TRUE` (#112).
+
 # zucbor 0.1.1
 
 * With `duplicate_keys = FALSE`, the default, the decoders now refuse a map

@@ -5,6 +5,60 @@ test_that("cbor_read() reads a file path", {
   expect_identical(cbor_read(path, map_keys = "map"), cbor_map(list("a"), list(1L)))
 })
 
+test_that("a path, a URL and a raw vector of the same bytes agree (#135)", {
+  # Each starts with a magic number file() would decompress on. Only bzip2's
+  # begins valid CBOR: 42 5a 68 is the byte string "Zh".
+  inputs <- list(
+    gzip = hex_raw("1f 8b 08 00"),
+    bzip2 = hex_raw("42 5a 68"),
+    bzip2_seq = hex_raw("42 5a 68 39 01 00"),
+    xz = hex_raw("fd 37 7a 58 5a 00"),
+    lzma = hex_raw("5d 00 00 80 00"),
+    zstd = hex_raw("28 b5 2f fd"),
+    # a1 61 61 01, gzipped. As bytes: memCompress() keeps a buffer inside R
+    # that valgrind reports as possibly lost.
+    gzipped_cbor = hex_raw(paste(
+      "1f 8b 08 00 00 00 00 00 02 ff 5b 98",
+      "98 c8 08 00 1b 6a 67 96 04 00 00 00"
+    ))
+  )
+  outcome <- function(expr) {
+    tryCatch(expr, zucbor_error = function(e) {
+      list(class = class(e), status = e$status, offset = e$offset)
+    })
+  }
+  for (name in names(inputs)) {
+    path <- withr::local_tempfile(fileext = ".cbor")
+    writeBin(inputs[[name]], path)
+    url <- paste0("file://", if (.Platform$OS.type == "windows") "/", normalizePath(path, "/"))
+    expected <- outcome(cbor_decode_seq(inputs[[name]]))
+    expect_identical(outcome(cbor_read_seq(path)), expected, info = name)
+    expect_identical(outcome(cbor_read_seq(url)), expected, info = name)
+  }
+})
+
+test_that("a compressed file is read by its own bytes, or through gzfile() (#135)", {
+  path <- withr::local_tempfile(fileext = ".cbor.gz")
+  con <- gzfile(path, "wb")
+  writeBin(hex_raw("a1 61 61 01"), con)
+  close(con)
+  expect_error(cbor_read(path), class = "zucbor_parse_error")
+  expect_identical(cbor_read(gzfile(path)), list(a = 1L))
+})
+
+test_that("a FIFO is read by its path without a warning (#112)", {
+  skip_on_os("windows")
+  skip_if(Sys.which("mkfifo") == "", "no mkfifo")
+  path <- withr::local_tempfile()
+  expect_identical(system2("mkfifo", shQuote(path)), 0L)
+  source <- withr::local_tempfile()
+  writeBin(hex_raw("83 01 02 03"), source)
+  # The reader blocks until a writer opens the other end.
+  system(paste("cat", shQuote(source), ">", shQuote(path)), wait = FALSE)
+  expect_no_warning(x <- cbor_read(path))
+  expect_identical(x, cbor_decode(hex_raw("83 01 02 03")))
+})
+
 test_that("cbor_read_seq() reads a sequence", {
   path <- withr::local_tempfile(fileext = ".cbor")
   writeBin(hex_raw("01 02 03"), path)

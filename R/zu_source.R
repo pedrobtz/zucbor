@@ -4,6 +4,9 @@
 # verbatim into sibling packages (zuhtml, zujson, zuyaml), together with
 # src/zu_source.h; keep this line current so drift between copies is
 # visible. It knows nothing about the format being read.
+#
+# zucbor's copy differs in one place, as zumsgpack's does (2026-12-29,
+# design section 9): a path is opened with file(raw = TRUE).
 
 # The kinds of input a reader accepts, resolved to a connection:
 #
@@ -38,7 +41,10 @@ zu_open_input <- function(x, what = "path", prefix = "zuxml",
       # file.exists() is TRUE for a directory.
       if (dir.exists(x)) abort(what, sprintf("not a file: %s", x))
       if (!file.exists(x)) abort(what, sprintf("no such file: %s", x))
-      x <- file(x)
+      # A path means its bytes. Without raw = TRUE, file() decompresses input
+      # that starts with a gzip, bzip2, xz, lzma or zstd magic number, which
+      # CBOR can (#135), and warns when the path is a FIFO (#112).
+      x <- file(x, raw = TRUE)
     }
   }
   # isOpen() errors on a connection that has been closed (destroyed).

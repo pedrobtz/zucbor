@@ -62,6 +62,7 @@ One row per boundary the package crosses. An oracle knows the answer:
 | RFC 8742 sequence, decode | the Appendix A concatenation decoded as a sequence equals the rows decoded one by one, and read in blocks of 1, 2, 3 and 7 equals `cbor_decode_seq()` | tests/testthat/test-decode.R, tests/testthat/test-read-each.R |
 | RFC 8742 sequence, encode | exact bytes, and round trip | tests/testthat/test-encode.R |
 | Item at the start of framing (`cbor_decode_prefix()`), decode | an Appendix A row followed by random bytes equals `cbor_decode()` of the row, with the right `consumed`; fuzz invariant that the consumed bytes pass as one item | tests/testthat/test-prefix.R, fuzz/fuzz_check.c |
+| File path, read | equals the raw vector and the `file://` URL of the same bytes, for each compression magic number | tests/testthat/test-read.R |
 | Stream (`cbor_read_seq(each =)`), decode | equals `cbor_decode_seq()` over every block size tested; every truncation reads as truncation; fault class and offset equal the in-memory path; fuzz stream invariants | tests/testthat/test-read-each.R, fuzz/fuzz_check.c |
 | Tags 0 and 1 (dates), decode | Appendix A tag 0 and tag 1 rows, exact values | tests/testthat/test-decode.R |
 | Tags 100 and 1004 (RFC 8943), both directions | RFC 8943's own examples | gap #83 |

@@ -47,7 +47,9 @@ start of the read, not of the item. So does input that ends inside an
 item. An error in \code{each} propagates unchanged and stops the read too.
 
 A string with an \code{http}, \code{https}, \code{ftp}, \code{ftps} or \code{file} scheme is read
-with \code{\link[=url]{url()}}, any other string as a file path. A connection that is not
+with \code{\link[=url]{url()}}, any other string as a file path. A file's bytes are read as
+they are, never decompressed; pass \code{\link[=gzfile]{gzfile()}} to read a compressed one. A
+connection that is not
 open is opened in \code{"rb"} mode and closed afterwards; an open one must be
 binary, is read from its current position, and is left open.
 A URL or file that cannot be opened, such as one that answers HTTP 404,

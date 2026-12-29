@@ -15,7 +15,12 @@ test_that("a path, a URL and a raw vector of the same bytes agree (#135)", {
     xz = hex_raw("fd 37 7a 58 5a 00"),
     lzma = hex_raw("5d 00 00 80 00"),
     zstd = hex_raw("28 b5 2f fd"),
-    gzipped_cbor = memCompress(hex_raw("a1 61 61 01"), "gzip")
+    # a1 61 61 01, gzipped. As bytes: memCompress() keeps a buffer inside R
+    # that valgrind reports as possibly lost.
+    gzipped_cbor = hex_raw(paste(
+      "1f 8b 08 00 00 00 00 00 02 ff 5b 98",
+      "98 c8 08 00 1b 6a 67 96 04 00 00 00"
+    ))
   )
   outcome <- function(expr) {
     tryCatch(expr, zucbor_error = function(e) {

@@ -1,0 +1,41 @@
+# Throwaway pilot of pedrobtz/r-actions#175; never merged. The other
+# workflows are removed on this branch so the pilot takes no other runners.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+name: mutation-pr
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  c:
+    uses: pedrobtz/r-actions/.github/workflows/mutation.yml@mutation-pr
+    with:
+      changed-lines-only: true
+      build: sh tools/msgpack/ci/mutation-build.sh
+      tests: fuzz/msgpack/build/mutation_check
+      include: |
+        .*/src/zmp_walk\.c
+        .*/src/zmp_head\.c
+        .*/src/zmp_status\.c
+
+  r:
+    uses: pedrobtz/r-actions/.github/workflows/r-mutation.yml@mutation-pr
+    with:
+      env: |
+        MAKEFLAGS=-j4
+
+  review:
+    needs: [c, r]
+    if: ${{ !cancelled() && (needs.c.outputs.mutants != '' || needs.r.outputs.mutants != '') }}
+    permissions:
+      pull-requests: write
+    uses: pedrobtz/r-actions/.github/workflows/mutation-review.yml@mutation-pr
+    with:
+      results: ${{ toJSON(needs.*.outputs.mutants) }}

@@ -255,10 +255,11 @@ the noSuggests and noLD legs) and `coverage.yaml` (with native coverage and
 a 95% floor). Nothing runs on a merge: a release candidate needs a
 dispatched full run (`gh workflow run R-CMD-check.yaml --ref main`, and the
 same for `native-checks.yaml`). `native-checks.yaml` calls the shared
-sanitizers (UBSan, and ASan containers driven by
-`tools/sanitizer-exercise.R` and `tools/msgpack/sanitizer-exercise.R`, both
-with `-UNDEBUG`), valgrind, LTO, gctorture (step 1000 on a pull request
-under a 10-minute budget, step 100 in the full profile, a scheduled failure
+sanitizers (UBSan on every push, and in the full profile ASan containers
+driven by `tools/sanitizer-exercise.R` and
+`tools/msgpack/sanitizer-exercise.R`, both with `-UNDEBUG`), valgrind (full
+profile only), LTO, gctorture (step 1000 on a pull request under a 10-minute
+budget, step 100 in the full profile, a scheduled failure
 kept in one `gctorture` issue), a blocking rchk, analyzers, cran-special,
 and runs `tools/run-conformance`. `vendor.yaml` calls the shared vendor
 check and runs `tools/check-status-table`.

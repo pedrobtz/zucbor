@@ -33,3 +33,10 @@ const char *zmp_status_at(size_t i)
 {
     return i < zmp_status_count() ? statuses[i] : NULL;
 }
+
+/* Whether status i is one of the four limits a caller sets (depth, items,
+ * size and cells), statuses[7] to statuses[10]: a larger limit avoids it. */
+int zmp_status_is_limit(size_t i)
+{
+    return i >= 7 && i <= 10;
+}

@@ -104,3 +104,12 @@ zmp_describe <- function(x) {
 
 # Check modes, as src/zmp_check.h numbers them.
 zmp_mode <- c(one = 0L, seq = 1L, prefix = 2L, stream = 3L)
+
+# Whether a limit is small enough to state in an error message as it is:
+# at most 1000.
+zmp_limit_is_small <- function(x) {
+  if (!is.numeric(x)) {
+    stop("`x` must be numeric, not ", class(x)[[1L]], ".", call. = FALSE)
+  }
+  x <= 1000
+}

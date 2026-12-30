@@ -144,6 +144,9 @@ static void check_statuses(void)
                s ? s : "NULL", want[i]);
     }
     EXPECT(zmp_status_at(n) == NULL, "zmp_status_at(%zu) is not NULL", n);
+    EXPECT(zmp_status_is_limit(8), "status 8 is a limit");
+    EXPECT(!zmp_status_is_limit(3), "status 3 is not a limit");
+    EXPECT(!zmp_status_is_limit(12), "status 12 is not a limit");
 }
 
 /* ---- the fixtures ---------------------------------------------------- */

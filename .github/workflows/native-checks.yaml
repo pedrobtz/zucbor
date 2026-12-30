@@ -57,6 +57,8 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
     with:
       asan: true
+      # quick skips the ASan containers; UBSan runs on every push.
+      profile: auto
       asan-dependencies: false
       asan-run: Rscript tools/sanitizer-exercise.R && Rscript tools/msgpack/sanitizer-exercise.R
       extra-ubsan-checks: -UNDEBUG
@@ -70,6 +72,9 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
+    # quick skips valgrind; the weekly schedule, a dispatch and full-ci run it.
+    with:
+      profile: auto
 
   lto:
     # Labels are decided here, without a runner (ci.md, Labels).
@@ -214,6 +219,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: conformance
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2

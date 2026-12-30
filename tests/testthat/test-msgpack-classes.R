@@ -175,3 +175,19 @@ test_that("msgpack_map labels its keys unambiguously, whatever the options (#75)
   expect_identical(map_labels(m), labels)
   expect_snapshot(print(m))
 })
+
+test_that("msgpack_map labels a whole double key beyond 2^53 in its exact digits (#137)", {
+  # R's sprintf("%.0f") is not exact there on Windows arm64, which labelled
+  # 2^63 as 9223372036854776028. The oracle is the decoder's own decimal
+  # text of the integer the encoder writes for each key.
+  withr::local_seed(137)
+  n <- 300
+  x <- (2^52 + floor(runif(n) * 2^52)) * 2^sample(1:11, n, TRUE)
+  x <- c(ifelse(seq_len(n) %% 2 == 0 & x < 2^63, -x, x),
+         2^53 + 2, 2^63, -2^63, 2^64 - 2048, -(2^63 - 1024))
+  x <- unique(x)
+  want <- unclass(msgpack_decode(msgpack_encode(x), big_integers = "bigint"))
+  expect_identical(length(want), length(x))
+  m <- msgpack_map(as.list(x), rep(list(TRUE), length(x)))
+  expect_identical(map_labels(m), paste0("[[", want, "]]"))
+})

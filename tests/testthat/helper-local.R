@@ -151,9 +151,30 @@ canon_r_scalar <- function(v) {
   if (is.character(v)) return(paste0("s:", canon_hex(charToRaw(enc2utf8(v)))))
   if (is.nan(v)) return("n:7ff8000000000000")
   if (is.finite(v) && v == round(v) && abs(v) > 2^53 && v >= -2^63 && v < 2^64) {
-    return(paste0("i:", sprintf("%.0f", v)))
+    return(paste0("i:", whole_decimal(v)))
   }
   canon_double(v)
+}
+
+# A whole double below 2^64 in magnitude in decimal, exactly. sprintf("%.0f")
+# is not exact beyond 2^53 on Windows arm64 (2^63 comes out as
+# 9223372036854776028), so the digits come from the magnitude's base-2^32
+# halves, hi * 4294967296 + lo, multiplied out column by column: not the
+# package's zmp_whole_text(), which divides, so the two cannot share a slip.
+whole_decimal <- function(v) {
+  a <- abs(v)
+  hi <- floor(a / 2^32)
+  lo <- a - hi * 2^32
+  # The digits of 2^32, least significant first, each times hi, then lo in
+  # the units: every column stays far below 2^53 through the carries.
+  d <- c(rev(as.numeric(strsplit("4294967296", "")[[1]])) * hi, rep(0, 11))
+  d[1] <- d[1] + lo
+  for (i in seq_len(length(d) - 1L)) {
+    d[i + 1L] <- d[i + 1L] + d[i] %/% 10
+    d[i] <- d[i] %% 10
+  }
+  digits <- sub("^0+(?=.)", "", paste(rev(d), collapse = ""), perl = TRUE)
+  paste0(if (v < 0) "-", digits)
 }
 
 canon_r_time <- function(t) {

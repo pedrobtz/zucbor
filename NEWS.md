@@ -14,6 +14,11 @@
   `vignette("msgpack")`. Building zucbor now needs zubin and zufast
   (`LinkingTo:`), both header-only.
 
+* On Windows arm64, printing a `msgpack_map` now labels a whole-number
+  double key beyond 2^53 in its exact digits: zumsgpack 0.1.0 showed `2^63`
+  as `[[9223372036854776028]]` there, because R's `sprintf()` does not
+  format such numbers exactly on that platform (#137).
+
 What the MessagePack functions do, as zumsgpack 0.1.0's notes gave it:
 
 ### Decoding

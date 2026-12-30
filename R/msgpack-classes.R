@@ -495,13 +495,37 @@ zmp_scalar_labels <- function(x) {
       x == trunc(x) &
       abs(x) < 2^64 &
       !(x == 0 & 1 / x < 0)
-    out[whole] <- sprintf("%.0f", x[whole])
+    out[whole] <- zmp_whole_text(x[whole])
     out[is.na(x)] <- "NA"
     out[is.nan(x)] <- "NaN"
     return(out)
   }
   out <- as.character(unclass(x))
   out[is.na(x)] <- "NA"
+  out
+}
+
+# The decimal digits of whole doubles below 2^64 in magnitude, exactly.
+# sprintf("%.0f") is not exact beyond 2^53 everywhere: R on Windows arm64
+# prints 2^63 as 9223372036854776028. So the magnitude is held as two
+# base-2^32 digits, each exact in a double, and divided by ten in those one
+# decimal digit at a time; no intermediate reaches 2^36.
+zmp_whole_text <- function(x) {
+  a <- abs(x)
+  hi <- floor(a / 4294967296)
+  lo <- a - hi * 4294967296
+  out <- character(length(x))
+  for (i in 1:20) {
+    r <- hi %% 10
+    hi <- (hi - r) / 10
+    t <- r * 4294967296 + lo
+    d <- t %% 10
+    lo <- (t - d) / 10
+    out <- paste0(as.character(0:9)[d + 1], out)
+  }
+  out <- sub("^0+(?=.)", "", out, perl = TRUE)
+  neg <- x < 0
+  out[neg] <- paste0("-", out[neg])
   out
 }
 

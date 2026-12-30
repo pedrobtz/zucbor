@@ -1,5 +1,5 @@
 Package: zucbor
-Title: Deterministic and Secure CBOR Encoding and Decoding
+Title: Deterministic, Secure CBOR and MessagePack Encoding and Decoding
 Version: 0.1.1.9000
 Authors@R: c(
     person("Pedro", "Baltazar", , "pedrobtz@gmail.com",
@@ -10,12 +10,16 @@ Authors@R: c(
            comment = "TinyCBOR, bundled in src/vendor/tinycbor"))
 Description: Encodes R values as Concise Binary Object Representation
     (CBOR, RFC 8949; Bormann and Hoffman (2020)
-    <doi:10.17487/RFC8949>) and decodes CBOR into ordinary R vectors and
-    lists.
+    <doi:10.17487/RFC8949>) and as MessagePack, the binary serialization
+    format of Furuhashi (2013) "MessagePack specification"
+    <https://github.com/msgpack/msgpack/blob/master/spec.md>, and decodes
+    both into ordinary R vectors and lists.
     Decoding checks the whole input against configurable depth, size and
     item limits before any R object is built, so untrusted input from
     network peers and devices cannot drive large allocations. Encoding is
     deterministic: identical R objects always produce identical bytes.
+    MessagePack timestamps convert to and from POSIXct, and extension types
+    can be given meaning by user handlers.
     Uses a bundled copy of the 'TinyCBOR' library
     (<https://github.com/intel/tinycbor>), so no system library is
     required.
@@ -26,10 +30,13 @@ URL: https://github.com/pedrobtz/zucbor,
 BugReports: https://github.com/pedrobtz/zucbor/issues
 Depends: 
     R (>= 4.1)
+LinkingTo: 
+    zubin (>= 0.1.0),
+    zufast (>= 0.1.0)
 Suggests: 
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0),
+    testthat (>= 3.3.0),
     withr
 VignetteBuilder: knitr
 Config/testthat/edition: 3

@@ -9,7 +9,9 @@
 zucbor encodes and decodes CBOR (RFC 8949), the binary counterpart of
 JSON, to and from ordinary R vectors and lists. It is built for input you
 do not trust — COSE and CWT tokens, WebAuthn passkey data, CoAP device
-telemetry — and for output that must be byte-exact.
+telemetry — and for output that must be byte-exact. It does the same for
+[MessagePack](https://msgpack.org), the binary format of Fluentd's forward
+protocol and neovim's RPC, with the same guarantees.
 
 - **Decoding checks the whole input before building anything.** Well-formedness,
   UTF-8, tag content, duplicate map keys and configurable depth, size and item
@@ -94,10 +96,34 @@ identical(cbor_encode(list(b = 1, a = 2)), cbor_encode(list(a = 2, b = 1)))
 `-7` is a double in R, but it is written as the integer a COSE algorithm
 identifier must be: a whole double is always an integer in CBOR.
 
+## MessagePack
+
+The `msgpack_*()` functions, which came from the zumsgpack package, do for
+MessagePack what the `cbor_*()` ones do for CBOR:
+
+``` r
+b <- msgpack_encode(list(name = "sensor-1", values = c(20.5, 21.5), ok = TRUE))
+b
+#>  [1] 83 a2 6f 6b c3 a4 6e 61 6d 65 a8 73 65 6e 73 6f 72 2d 31 a6 76 61 6c 75 65
+#> [26] 73 92 cb 40 34 80 00 00 00 00 00 cb 40 35 80 00 00 00 00 00
+
+str(msgpack_decode(b))
+#> List of 3
+#>  $ ok    : logi TRUE
+#>  $ name  : chr "sensor-1"
+#>  $ values: num [1:2] 20.5 21.5
+```
+
+The names come back in the order the encoder sorted the keys, shorter
+first, so the bytes never depend on the order the list was built in.
+Timestamps become `POSIXct`, arrays of records become data frames on
+request, and a stream can be read one object at a time.
+
 ## What zucbor is not
 
-It decodes and encodes CBOR. It does not verify COSE signatures, validate
-against CDDL schemas, or decode base64: those belong to other packages.
+It decodes and encodes CBOR and MessagePack. It does not verify COSE
+signatures, validate against CDDL schemas, or decode base64: those belong
+to other packages.
 
 ## Learn more
 
@@ -109,6 +135,13 @@ against CDDL schemas, or decode base64: those belong to other packages.
   examples for COSE keys, wide integers, dates, embedded CBOR, telemetry,
   files and limits.
 - `?cbor_decode` and `?cbor_encode` state the full mapping between CBOR and R.
+- `vignette("msgpack", package = "zucbor")`: encode a record as MessagePack,
+  decode it, and read a file of records; then
+  `vignette("msgpack-untrusted", package = "zucbor")` for the limits and
+  streams from network peers, and the
+  [MessagePack recipes](https://pedrobtz.github.io/zucbor/articles/msgpack-examples.html)
+  and [mapping](https://pedrobtz.github.io/zucbor/articles/msgpack-mapping.html)
+  articles.
 
 zucbor is one of the `zu*` packages, with
 [zujson](https://github.com/pedrobtz/zujson),

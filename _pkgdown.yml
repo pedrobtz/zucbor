@@ -9,7 +9,7 @@ development:
   mode: auto
 
 reference:
-  - title: Decode
+  - title: "CBOR: decode"
     contents:
       - cbor_decode
       - cbor_decode_prefix
@@ -17,20 +17,43 @@ reference:
       - cbor_validate
       - cbor_diagnose
       - cbor_annotate
-  - title: Encode
+  - title: "CBOR: encode"
     contents:
       - cbor_encode
-  - title: Tags and classes of your own
+  - title: "CBOR: tags and classes of your own"
     contents:
       - as_cbor
-  - title: Values without an R type
+  - title: "CBOR: values without an R type"
     contents:
       - cbor-values
-  - title: Errors and build information
+  - title: "CBOR: errors and build information"
     contents:
       - zucbor-conditions
       - zucbor_info
       - zucbor-package
+  # MessagePack joined from zumsgpack in 0.2.0 (zucbor#137); its condition
+  # classes and build information keep zumsgpack's names.
+  - title: "MessagePack: decode"
+    contents:
+      - msgpack_decode
+      - msgpack_decode_prefix
+      - msgpack_read
+      - msgpack_read_seq
+      - msgpack_validate
+      - msgpack_annotate
+  - title: "MessagePack: encode"
+    contents:
+      - msgpack_encode
+  - title: "MessagePack: classes of your own"
+    contents:
+      - as_msgpack
+  - title: "MessagePack: values without an R type"
+    contents:
+      - msgpack-values
+  - title: "MessagePack: errors and build information"
+    contents:
+      - zumsgpack-conditions
+      - zumsgpack_info
 
 articles:
   - title: Using zucbor
@@ -40,3 +63,10 @@ articles:
       - articles/examples
       - untrusted
       - cose-webauthn
+  - title: MessagePack
+    navbar: MessagePack
+    contents:
+      - msgpack
+      - msgpack-untrusted
+      - articles/msgpack-examples
+      - articles/msgpack-mapping

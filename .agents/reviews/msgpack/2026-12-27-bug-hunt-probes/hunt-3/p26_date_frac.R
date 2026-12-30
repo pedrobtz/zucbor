@@ -1,0 +1,7 @@
+source("common.R")
+d <- mean(as.Date(c("2026-01-01", "2026-01-02")))
+cat("d <- mean(as.Date(c('2026-01-01', '2026-01-02'))): format(d) =", format(d), " unclass(d) =", unclass(d), "\n")
+b <- msgpack_encode(d); cat("msgpack_encode(d) =", hex(b), " decodes to", format(msgpack_decode(b), "%Y-%m-%d %H:%M:%S", tz = "UTC"), "UTC\n")
+cat("msgpack_encode(as.Date('2026-01-01')) =", hex(msgpack_encode(as.Date("2026-01-01"))), "\n")
+cat("as.Date(Sys.time()) fraction:", unclass(as.Date(as.POSIXct("2026-01-01 15:00:00", tz = "UTC"))) %% 1, "\n")
+d2 <- as.Date("2026-01-01") + 1/3; cat("Date + 1/3:", hex(msgpack_encode(d2)), "decodes to", format(msgpack_decode(msgpack_encode(d2)), "%Y-%m-%d %H:%M:%OS6", tz = "UTC"), "\n")

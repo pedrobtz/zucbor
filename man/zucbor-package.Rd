@@ -4,10 +4,27 @@
 \name{zucbor-package}
 \alias{zucbor}
 \alias{zucbor-package}
-\title{zucbor: Deterministic and Secure CBOR Encoding and Decoding}
+\title{zucbor: Deterministic, Secure CBOR and MessagePack Encoding and Decoding}
 \description{
-Encodes R values as Concise Binary Object Representation (CBOR, RFC 8949; Bormann and Hoffman (2020) \doi{10.17487/RFC8949}) and decodes CBOR into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers and devices cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. Uses a bundled copy of the 'TinyCBOR' library (\url{https://github.com/intel/tinycbor}), so no system library is required.
+Encodes R values as Concise Binary Object Representation (CBOR, RFC 8949; Bormann and Hoffman (2020) \doi{10.17487/RFC8949}) and as MessagePack, the binary serialization format of Furuhashi (2013) "MessagePack specification" \url{https://github.com/msgpack/msgpack/blob/master/spec.md}, and decodes both into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers and devices cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. MessagePack timestamps convert to and from POSIXct, and extension types can be given meaning by user handlers. Uses a bundled copy of the 'TinyCBOR' library (\url{https://github.com/intel/tinycbor}), so no system library is required.
 }
+\section{MessagePack}{
+
+The \verb{msgpack_*()} functions, \code{\link[=as_msgpack]{as_msgpack()}} and \code{\link[=zumsgpack_info]{zumsgpack_info()}}
+joined from the zumsgpack package in zucbor 0.2.0, unchanged, with their
+condition classes (\code{zumsgpack_error} and its subclasses). They read and
+write MessagePack as its current specification defines it, and leave out:
+\itemize{
+\item a text notation: MessagePack has none, and zucbor does not invent one;
+\item the pre-2013 \code{raw} type, which meant text and bytes alike: every \code{str}
+is read as text and must be valid UTF-8, and bytes are \code{bin};
+\item a schema language;
+\item a canonical form: the specification defines none, so the rules under
+"Deterministic encoding" in \code{\link[=msgpack_encode]{msgpack_encode()}} are this package's own,
+and another decoder is not entitled to expect them.
+}
+}
+
 \seealso{
 Useful links:
 \itemize{

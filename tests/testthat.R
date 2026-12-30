@@ -6,7 +6,13 @@
 # * https://r-pkgs.org/testing-design.html#sec-tests-files-overview
 # * https://testthat.r-lib.org/articles/special-files.html
 
-library(testthat)
-library(zucbor)
+# testthat and withr are Suggests: without them, as in CRAN's noSuggests
+# check and r-actions' nosuggests leg, the tests are skipped, not failed
+# (zumsgpack #84).
+if (requireNamespace("testthat", quietly = TRUE) &&
+      requireNamespace("withr", quietly = TRUE)) {
+  library(testthat)
+  library(zucbor)
 
-test_check("zucbor")
+  test_check("zucbor")
+}

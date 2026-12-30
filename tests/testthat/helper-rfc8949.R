@@ -9,8 +9,10 @@
 # Appendix F.1: every example, by category, from
 # https://www.rfc-editor.org/rfc/rfc8949.txt. Generated; do not hand-edit.
 
-hex_raw <- function(hex) {
-  hex <- gsub("[^0-9a-fA-F]", "", hex)
+# Several pieces are joined first, as the MessagePack tests write them
+# (helper-msgpack-expect.R, zucbor#137); one string is read as before.
+hex_raw <- function(...) {
+  hex <- gsub("[^0-9a-fA-F]", "", paste(c(...), collapse = ""))
   if (!nzchar(hex)) return(raw())
   as.raw(strtoi(substring(hex, seq(1, nchar(hex), 2), seq(2, nchar(hex), 2)), 16L))
 }

@@ -2,7 +2,7 @@
 
 **Status:** Draft, 2026-09-30. Nothing here is implemented yet. This is the specification; amend it in the same commit as the code that changes it.
 **Package:** `zucbor`
-**One line:** Deterministic CBOR (RFC 8949) encoding and validating, limit-bounded decoding between raw vectors and ordinary R values, vendoring TinyCBOR.
+**One line:** Deterministic CBOR (RFC 8949) encoding and validating, limit-bounded decoding between raw vectors and ordinary R values, vendoring TinyCBOR. Since v0.2.0 the same for MessagePack, joined from `zumsgpack` (§21).
 
 Every statement here is a decision. Things not yet decided live in §19 and nowhere else. [roadmap.md](roadmap.md) sequences the work; its section references (§) point here.
 
@@ -754,6 +754,22 @@ tools/run-fuzz, tools/fuzz-seeds.R, tools/run-mutation-check, tools/run-lint, to
 fuzz/                         libFuzzer targets, canary, arena, probe (not in the tarball)
 ```
 
+The MessagePack half (§21) sits beside it, its files named apart so that nothing of the CBOR half moved:
+
+```text
+R/msgpack-{annotate,args,classes,conditions,decode,encode,info,read,source,validate}.R
+R/{as_msgpack,handlers,prefix,read_seq}.R
+src/zmp_*.c, src/zmp_*.h      check phase (zmp_walk.c, zmp_head.c, zmp_status.c; R-free
+                              behind zmp_check.h), build, encoder, ext, annotate, info
+tests/testthat/test-msgpack-*.R, test-{encode-review,head,stream,timestamp}.R
+tests/testthat/helper-{msgpack-expect,canon,local}.R
+tests/testthat/fixtures/msgpack/
+tools/msgpack/                zumsgpack's tools/, whole
+fuzz/msgpack/                 its harnesses, canary, arena, probe, mutation driver, and
+                              zumsgpack-corpus/, the corpus its campaigns grew
+vignettes/msgpack*.Rmd, vignettes/articles/msgpack-*.Rmd
+```
+
 | layer | prefix |
 |---|---|
 | R exports | `cbor_` (plus `zucbor_info()`) |
@@ -762,6 +778,9 @@ fuzz/                         libFuzzer targets, canary, arena, probe (not in th
 | `.Call` entry points | `zucbor_` |
 | condition classes | `zucbor_` |
 | S3 classes returned to users | `cbor_` |
+| MessagePack R exports and value classes | `msgpack_` (plus `zumsgpack_info()` and `as_msgpack()`) |
+| MessagePack R and C internals, `.Call` entry points | `zmp_` |
+| MessagePack condition classes | `zumsgpack_` |
 
 **The `zu_` prefix is the zu family's one exception.** zukomp reserves `zu_`/`ZU_` for itself; zucbor's C internals predate that and keep `zu_` (2026-12-03, zu-family R4, #52). It cannot clash: the shared object is compiled with `$(C_VISIBILITY)` and exports `R_init_zucbor` alone (decision 34), so no `zu_` symbol leaves it. A rename to a free prefix (`zcb_`; `zuc_` is zucrypt's) waits for a release that rewrites the C core anyway.
 
@@ -902,6 +921,7 @@ The decode gain is the check phase's and the build's per-item work disappearing:
 | 34 | Exported symbols | `R_init_zucbor` only: `src/Makevars` sets `PKG_CFLAGS = $(C_VISIBILITY)`, asserted by `test-abi.R` (2026-12-03, zu-family R3, #52) |
 | 35 | zufast (#41) | Not adopted for what zucbor already does and tests exhaustively: half floats, UTF-8, big-endian reads, base64/hex (2026-12-03, zu-family R10, #52). #41 is narrowed to two candidates for a later version: Ryu's shortest digits for the diagnostic printer's floats, and tag 0 date-times once zufast has a strict RFC 3339 mode, since its general grammar is wider and would loosen the `date-content` guard. UUIDs stay a recipe (decision 30), so there is nothing to replace |
 | 36 | zubin (#49) | Not adopted (2026-12-03, zu-family R10, #52). The encoder's buffer already follows zubin's ownership rule and is covered by gctorture, ASan and valgrind; swapping it adds two `LinkingTo:` dependencies to the code most likely to break, for no change a user sees |
+| 37 | MessagePack | Joined from `zumsgpack` 0.1.0 with its history and no renames (2026-12-29, #137, pedrobtz/packages#306). One shared object and one `R_init_zucbor`; the MessagePack half keeps `LinkingTo: zubin, zufast` as its design decided, and decisions 35 and 36 hold for the CBOR half (§21) |
 
 ---
 
@@ -931,3 +951,45 @@ The decode gain is the check phase's and the build's per-item work disappearing:
 10. Vendored TinyCBOR provenance is recorded and `tools/verify-vendor` reproduces the tree.
 11. `R CMD check --as-cran` is clean on all three platforms, with no stdio or abort symbols in the shared object.
 12. The COSE, CWT and WebAuthn fixtures decode to the values their specifications state.
+
+---
+
+## 21. MessagePack
+
+**What joined, and when.** On 2026-12-29 `zumsgpack` 0.1.0 joined zucbor for v0.2.0 (#137; parent #129), as the maintainer decided that day (pedrobtz/packages#306). It was never on CRAN and nothing depended on it. Its history came with it: `git log --follow` on a moved file reaches back into zumsgpack's commits. It came with no renames and no change of behaviour. `msgpack_decode()`, `msgpack_encode()`, `msgpack_read()`, `msgpack_validate()`, `msgpack_annotate()`, their `_seq()` and `_prefix()` forms, the value classes `msgpack_map()`, `msgpack_ext()` and `msgpack_bigint()`, the `as_msgpack()` generic and `zumsgpack_info()` keep their names, and so do the `zumsgpack_error` condition classes and their messages.
+
+**Its design is Appendix A,** [design-msgpack.md](design-msgpack.md), kept as zumsgpack's design with its own section numbers. Cite it as "design-msgpack.md §N". Where it cites "`zucbor` §N", that is §N of this file. Its roadmap is [roadmap-msgpack.md](roadmap-msgpack.md), and its reviews are under `reviews/msgpack/`. The MessagePack half follows zucbor section for section where the two formats agree, and design-msgpack.md §6.5 lists every difference in one place. A change to a rule the two halves share is made in both, or recorded there.
+
+**Dependencies.** Decisions 35 and 36 hold for the CBOR half: it uses neither zufast nor zubin. The MessagePack half keeps `LinkingTo: zubin (>= 0.1.0), zufast (>= 0.1.0)`, as design-msgpack.md decision D3 and §3 decided. zubin owns the encoder's output buffer and zufast the UTF-8 check and big-endian loads. Both are header-only through `LinkingTo:`, so zucbor still has no `Imports` and no runtime dependency, and no CBOR file includes their headers.
+
+**One shared object.** `src/init.c` registers both halves in one table: the `zucbor_` entry points, then the `zmp_` ones. No name is in both. `R_init_zucbor` is still the only export (decision 34): `test-abi.R` asserts it, and so do `tools/check-symbols` in `vendor.yaml` and `tools/msgpack/check-symbols` in `hardening.yaml`. `src/Makevars` lists the MessagePack objects as `MSGPACK_OBJECTS`. The MessagePack build raises its faults through zucbor's namespace, where its condition constructors now live.
+
+**Layout and naming** are in §15. Each half keeps its own tools, fuzz harnesses and fixtures, so a script of one never reads the other's files: `tools/run-lint` lints `zu_*.c` and `tools/msgpack/run-lint` lints `zmp_*.c`, and the same split holds for the mutation guard checks.
+
+**Checks.** The MessagePack half brought its workflows: `fuzz.yaml` (r-actions' libFuzzer campaign over `fuzz/msgpack/fuzz_check.c`, seeded with the grown corpus), `alloc-failure.yaml` and `mutation.yaml`. Its own gates joined `hardening.yaml`. Its gctorture, analyzers and cran-special settings joined `native-checks.yaml`, and its noSuggests and noLD legs joined `R-CMD-check.yaml`. Its native coverage and its floor joined `coverage.yaml`. [assurance.md](assurance.md) keeps a row for each half where they differ.
+
+### Section map of Appendix A
+
+| design-msgpack.md | Subject | Counterpart here |
+|---|---|---|
+| §1 | What zumsgpack is | §1 |
+| §2 | Scope | §2 |
+| §3 | Position in the `zu*` family (zufast, zubin) | §1, decisions 35 and 36 |
+| §4 | Architecture: check phase, build phase, encoder | §4 |
+| §5 | Public R API | §5 |
+| §6 | MessagePack to R (§6.5: differences from zucbor) | §6 |
+| §7 | R to MessagePack | §7 |
+| §8 | Deterministic encoding | §8 |
+| §9 | The wire format, as zumsgpack reads it | §3 |
+| §10 | Input sources and sequences | §9 |
+| §11 | Errors | §10 |
+| §12 | Limits and hostile input | §11 |
+| §13 | Memory model | §12 |
+| §14 | Build, portability and CRAN | §13, §14 |
+| §15 | Testing | §16 |
+| §16 | Performance targets | §17 |
+| §17 | Decisions D1 to D12 | §18 (decision 37 records the merge) |
+| §18 | Open questions | §19 |
+| §19 | Roadmap | roadmap-msgpack.md |
+| §20 | Acceptance criteria for v0.1.0 | §20 |
+| §21 | What its RFC does not decide | none |

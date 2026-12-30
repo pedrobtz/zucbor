@@ -15,9 +15,26 @@ PKG_CPPFLAGS = -Itinycbor -Ivendor/tinycbor -D__USE_MINGW_ANSI_STDIO=1
 
 # Hidden by default, so zucbor.so exports R_init_zucbor (attribute_visible in
 # init.c) and nothing else: neither TinyCBOR's cbor_* functions nor the
-# project's zu_* ones can clash with another package's (zu-family R3, #52;
-# test-abi.R). Empty where the toolchain has no such flag, as on Windows.
+# project's zu_* and zmp_* ones can clash with another package's (zu-family
+# R3, #52; test-abi.R). Empty where the toolchain has no such flag, as on
+# Windows.
 PKG_CFLAGS = $(C_VISIBILITY)
+
+# The MessagePack half (zmp_*, joined from zumsgpack, design section 21)
+# reads zufast's and zubin's headers, which LinkingTo: puts on the include
+# path; both are header-only, so nothing more is linked. No zmp_ file
+# includes a TinyCBOR header, so the include paths above change nothing there.
+MSGPACK_OBJECTS = \
+	zmp_annotate.o \
+	zmp_build.o \
+	zmp_cond.o \
+	zmp_encode.o \
+	zmp_ext.o \
+	zmp_head.o \
+	zmp_info.o \
+	zmp_status.o \
+	zmp_validate.o \
+	zmp_walk.o
 
 TINYCBOR_OBJECTS = \
 	vendor/tinycbor/cborerrorstrings.o \
@@ -38,4 +55,5 @@ OBJECTS = \
 	zu_validate.o \
 	zu_walk.o \
 	zu_tinycbor_check.o \
+	$(MSGPACK_OBJECTS) \
 	$(TINYCBOR_OBJECTS)

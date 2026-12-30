@@ -1,0 +1,26 @@
+source("<W>/hunt-1/common.R")
+cat("locale:", Sys.getlocale("LC_CTYPE"), " utf8:", l10n_info()$`UTF-8`, "\n")
+# A string holding the UTF-8 bytes of "café" with no encoding mark: what
+# readLines()/readBin()/rawToChar() give for UTF-8 data.
+unk <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+cat("mark:", Encoding(unk), "\n")
+enc("unmarked utf8 bytes value", unk)
+enc("unmarked utf8 bytes name", setNames(list(1L), unk))
+f <- tempfile(); writeBin(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9, 0x0a)), f)
+rl <- readLines(f); cat("readLines mark:", Encoding(rl), "\n")
+enc("readLines() value", rl)
+enc("factor w/ unmarked level", factor(unk))
+enc("data.frame col + name", setNames(data.frame(unk), unk))
+u <- "caf\u00e9"; cat("u mark:", Encoding(u), "\n"); enc("marked UTF-8", u)
+l1 <- iconv(u, "UTF-8", "latin1"); enc("latin1", l1)
+# decode side: marks of what comes back
+d <- msgpack_decode(unhex("a5636166c3a9")); cat("decoded mark:", Encoding(d), " bytes:", hex(charToRaw(d)), "\n")
+d <- msgpack_decode(unhex("81a5636166c3a901")); cat("decoded name mark:", Encoding(names(d)), "\n")
+d <- msgpack_decode(unhex("9181a5636166c3a901"), data_frame = TRUE); cat("df colname mark:", Encoding(names(d)), class(d), "\n")
+d <- msgpack_decode(unhex("8101a5636166c3a9"), map_keys = "string"); cat("string-key name:", names(d), Encoding(names(d)), "\n")
+d <- msgpack_decode(unhex("81a5636166c3a901"), map_keys = "map"); cat("map key mark:", Encoding(d$keys[[1]]), "\n")
+a <- msgpack_annotate(unhex("a5636166c3a9")); cat("annotate mark:", Encoding(a), "\n"); print(a)
+print(msgpack_decode(unhex("81a5636166c3a901"), map_keys = "map"))
+# round trip through the package's own decoder
+rt <- msgpack_decode(msgpack_encode(u)); cat("rt identical:", identical(rt, u), "\n")
+tryCatch(msgpack_decode(unhex("a2c328")), error = function(e) cat("cond:", conditionMessage(e), "\n"))

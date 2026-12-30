@@ -36,3 +36,10 @@ jobs:
       # Quick on each push to a pull request; full on the schedule, on
       # dispatch, and on a pull request labelled `full-ci`.
       profile: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'quick' || 'full' }}
+      # CRAN's noSuggests and noLD flavors, full profile only, joined from
+      # zumsgpack (zumsgpack#84). tests/testthat.R skips the suite without
+      # testthat and withr; the decimal text of msgpack_bigint and the
+      # timestamp code's floor() and rounding are arithmetic that 80-bit
+      # intermediates could hide.
+      nosuggests: true
+      nold: true

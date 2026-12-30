@@ -1,0 +1,40 @@
+source("common.R")
+sig <- function(r) if (inherits(r, "caught")) sprintf("<%s%s> %s", r$class, if (!is.null(r$status)) paste0(" ", r$status, " @", format(r$offset)) else "", r$msg) else paste(deparse(r, width.cutoff = 200), collapse = "")
+calls <- 0; h <- list("5" = function(data) { calls <<- calls + 1; "h" })
+t1 <- function(label, expr) { calls <<- 0; r <- try1(expr); cat(sprintf("%-66s handler calls: %d | %s\n", label, calls, substr(sig(r), 1, 110))) }
+cat("== a handler never sees a payload from input that fails the check\n")
+t1("decode: [ext, <reserved>]", msgpack_decode(hx("92 d4 05 01 c1"), ext_handlers = h))
+t1("decode: [ext, truncated str]", msgpack_decode(hx("92 d4 05 01 a5 61"), ext_handlers = h))
+t1("decode: {ext:1, ext:2} duplicate keys", msgpack_decode(hx("82 d4 05 01 01 d4 05 01 02"), ext_handlers = h))
+t1("decode: ext then trailing byte", msgpack_decode(hx("d4 05 01 00"), ext_handlers = h))
+t1("decode_seq: ext, then a later bad object", msgpack_decode_seq(hx("d4 05 01 d4 05 02 c1"), ext_handlers = h))
+t1("decode: [ext, str with NUL] (a build fault: after the handler)", msgpack_decode(hx("92 d4 05 01 a1 00"), ext_handlers = h))
+t1("decode: [str with NUL, ext] (a build fault: before the handler)", msgpack_decode(hx("92 a1 00 d4 05 01"), ext_handlers = h))
+t1("decode: [ext, 2^64-1] big_integers = error", msgpack_decode(hx("92 d4 05 01 cf ff ff ff ff ff ff ff ff"), ext_handlers = h, big_integers = "error"))
+t1("decode: df over max_cells with ext cells", msgpack_decode(hx("92 81 a1 61 d4 05 01 81 a1 62 d4 05 01"), ext_handlers = h, data_frame = TRUE, max_cells = 3))
+t1("decode: {1: ext, '1': ext} map_keys = string collision", msgpack_decode(hx("82 01 d4 05 01 a1 31 d4 05 01"), ext_handlers = h, map_keys = "string"))
+t1("prefix: ext then garbage", msgpack_decode_prefix(hx("d4 05 01 c1 c1"), ext_handlers = h))
+cat("\n== msgpack_read_seq(each =): what each had received when the error came\n")
+path <- tempfile()
+st <- function(label, x, ...) { writeBin(x, path); calls <<- 0; got <- 0; r <- try1(msgpack_read_seq(path, each = function(v) got <<- got + 1, ext_handlers = h, ...)); cat(sprintf("%-58s each calls: %-6d handler calls: %-3d | %s\n", label, got, calls, substr(sig(r), 1, 120))) }
+pad <- as.raw(rep(1L, 65536))
+st("3 ext objects, then 0xc1 (one block)", hx("d4 05 01 d4 05 02 d4 05 03 c1"))
+st("3 ext objects, then a NUL str (one block)", hx("d4 05 01 d4 05 02 d4 05 03 a1 00"))
+st("3 ext objects, a NUL str, 2 ext objects (one block)", hx("d4 05 01 d4 05 02 d4 05 03 a1 00 d4 05 04 d4 05 05"))
+st("65536 ints | 3 ext objects, then 0xc1", c(pad, hx("d4 05 01 d4 05 02 d4 05 03 c1")))
+st("65536 ints | 3 ext objects, then a NUL str", c(pad, hx("d4 05 01 d4 05 02 d4 05 03 a1 00")))
+st("65536 ints | truncated array", c(pad, hx("93 01")))
+st("65536 ints | ext + 2^64-1, big_integers = error", c(pad, hx("d4 05 01 cf ff ff ff ff ff ff ff ff")), big_integers = "error")
+st("65530 ints, 3-byte ext straddling the block, then 0xc1", c(as.raw(rep(1L, 65534)), hx("d4 05 01 c1")))
+cat("\n== each itself raising: propagates unchanged, and what was delivered\n")
+writeBin(as.raw(1:10), path); n <- 0
+e <- tryCatch(msgpack_read_seq(path, each = function(v) { n <<- n + 1; if (v == 4L) stop("mine") }), error = function(e) e)
+cat("   class:", paste(class(e), collapse = "/"), "| message:", conditionMessage(e), "| each calls:", n, "\n")
+cat("\n== nested data frames deep around a large leaf: the shape scan re-reads the leaf at every level\n")
+leaf <- c(as.raw(0xdd), be(900000, 4), as.raw(rep(1L, 900000)))
+for (d in c(1, 100, 500)) {
+  x <- c(rep(hx("91 81 a1 61"), d), leaf)
+  t_off <- system.time(r0 <- msgpack_decode(x, max_depth = 1023, max_items = 1e6))[["elapsed"]]
+  t_on <- system.time(r1 <- msgpack_decode(x, max_depth = 1023, max_items = 1e6, data_frame = TRUE))[["elapsed"]]
+  cat(sprintf("   %3d levels of [{a: ...}] around 900,000 ints (%d bytes): data_frame = FALSE %.2f s, TRUE %.2f s\n", d, length(x), t_off, t_on))
+}

@@ -53,3 +53,19 @@ versions and licences are listed in tests/testthat/fixtures/README.md.
   under the Trust Legal Provisions' BSD-style licence) and the WebAuthn
   Level 3 test vectors (Copyright (c) W3C; W3C Software and Document
   License).
+
+
+MessagePack test fixtures (tests/testthat/fixtures/msgpack)
+===========================================================
+
+Third-party MessagePack test data, used only by the test suite; sources,
+pinned versions and licences are listed in
+tests/testthat/fixtures/msgpack/README.md. These came to zucbor with the
+MessagePack code from the zumsgpack package.
+
+- msgpack-test-suite.tsv: derived from kawanet/msgpack-test-suite,
+  Copyright (c) 2017-2018 Yusuke Kawasaki. MIT; the licence text is in
+  tests/testthat/fixtures/msgpack/msgpack-test-suite-LICENSE.
+- python-msgpack.tsv and encode-golden-python.tsv: objects written and
+  read by Python's msgpack library (Apache-2.0); the objects themselves are
+  this package's.

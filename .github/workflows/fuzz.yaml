@@ -6,8 +6,8 @@
 # fault's status is in R's list, a stream's max_size per object agrees with
 # the stream without it), built without R from zmp_walk.c, zmp_head.c,
 # zmp_status.c and the arena. A pull
-# request fuzzes briefly (profile quick); the weekly schedule, a dispatch
-# and a full-ci pull request run the long campaign on the cached corpus.
+# request fuzzes briefly (profile quick, two minutes under full-ci); the
+# weekly schedule and a dispatch run the long campaign on the cached corpus.
 # The canary that must crash first is hardening.yaml's msgpack-check-phase
 # job's. The CBOR check phase is fuzzed by hardening.yaml's own fuzz job.
 on:
@@ -60,7 +60,11 @@ jobs:
       seed-corpus: fuzz/msgpack/seeds
       libfuzzer-args: -timeout=10
       profile: auto
-      max-total-time: 1800
+      # quick-max-total-time (30 s) on an unlabelled pull request; the long
+      # campaign on the schedule and a dispatch; two minutes under full-ci,
+      # as in r-actions' examples/fuzz.yml, so a full-ci pull request does not
+      # wait half an hour for the fuzzer (31 minutes on #141).
+      max-total-time: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 1800 || 120 }}
       # The long run keeps going after a finding and reports every distinct
       # one; a pull request stops at the first, for a fast red.
       keep-going: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}

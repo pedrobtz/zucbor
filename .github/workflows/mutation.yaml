@@ -12,6 +12,7 @@
 # minimum count, so read the summary's total (189 in zmp_walk.c on
 # 2026-12-26) (zumsgpack#89).
 on:
+  pull_request:
   # Weekly, in zumsgpack's former slot (Saturday 07:00-08:00 UTC).
   schedule:
     - cron: "28 7 * * 6"
@@ -28,7 +29,7 @@ concurrency:
 
 jobs:
   mutation:
-    uses: pedrobtz/r-actions/.github/workflows/mutation.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/mutation.yml@pr-budgets
     with:
       build: sh tools/msgpack/ci/mutation-build.sh
       tests: fuzz/msgpack/build/mutation_check

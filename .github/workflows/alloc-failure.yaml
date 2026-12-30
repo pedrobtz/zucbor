@@ -30,7 +30,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request'
       || contains(github.event.pull_request.labels.*.name, 'full-ci')
-    uses: pedrobtz/r-actions/.github/workflows/alloc-failure.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/alloc-failure.yml@pr-budgets
     with:
       run: R_ENABLE_JIT=0 Rscript tools/msgpack/alloc-exercise.R
       # Starting R and attaching the package sit under the floor.

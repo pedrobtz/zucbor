@@ -23,7 +23,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:vendor'))
-    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@pr-budgets
     with:
       name: vendor
 
@@ -41,7 +41,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:vendor'))
-    uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/vendor.yml@pr-budgets
     with:
       verify: tools/verify-vendor
       must-update: |

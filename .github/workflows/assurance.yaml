@@ -19,6 +19,6 @@ permissions:
 
 jobs:
   assurance:
-    uses: pedrobtz/r-actions/.github/workflows/assurance.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/assurance.yml@pr-budgets
     with:
       ungated-jobs: fail

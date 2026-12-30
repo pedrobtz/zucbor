@@ -33,7 +33,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@pr-budgets
     with:
       name: native-checks
 
@@ -54,7 +54,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@pr-budgets
     with:
       asan: true
       # quick skips the ASan containers; UBSan runs on every push.
@@ -71,7 +71,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@pr-budgets
     # quick skips valgrind; the weekly schedule, a dispatch and full-ci run it.
     with:
       profile: auto
@@ -84,7 +84,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/lto.yml@pr-budgets
 
   # The wide quick step on each pull-request push, under a 10-minute budget
   # past which the check fails red; step 100 on the schedule and on
@@ -103,7 +103,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@pr-budgets
     with:
       step: 100
       profile: ${{ github.event_name == 'pull_request' && 'quick' || 'full' }}
@@ -175,7 +175,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/rchk.yml@pr-budgets
     with:
       fail-on-findings: true
 
@@ -191,7 +191,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/analyzers.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/analyzers.yml@pr-budgets
     with:
       exclude: |
         src/vendor
@@ -206,7 +206,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
-    uses: pedrobtz/r-actions/.github/workflows/cran-special.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/cran-special.yml@pr-budgets
     with:
       profile: auto
 

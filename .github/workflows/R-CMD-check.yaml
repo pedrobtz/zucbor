@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   R-CMD-check:
-    uses: pedrobtz/r-actions/.github/workflows/r-cmd-check.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/r-cmd-check.yml@pr-budgets
     with:
       # The shared default plus Windows R-devel, which no container covers
       # (CRAN's r-devel-windows-x86_64 flavour), and Windows arm64, the only

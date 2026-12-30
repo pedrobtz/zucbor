@@ -36,7 +36,7 @@ jobs:
       || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:fuzz'))
-    uses: pedrobtz/r-actions/.github/workflows/fuzz.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/fuzz.yml@pr-budgets
     with:
       harness: fuzz/msgpack/fuzz_check.c
       sources: src/zmp_walk.c src/zmp_head.c src/zmp_status.c fuzz/msgpack/arena.c
@@ -116,7 +116,7 @@ jobs:
     if: ${{ always() && github.event_name == 'schedule' && needs.fuzz.result != 'skipped' }}
     permissions:
       issues: write
-    uses: pedrobtz/r-actions/.github/workflows/report.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/report.yml@pr-budgets
     with:
       name: fuzz
       result: ${{ needs.fuzz.result }}

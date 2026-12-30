@@ -23,6 +23,12 @@
     <li><a class="dropdown-item" href="../articles/examples.html">Examples</a></li>
     <li><a class="dropdown-item" href="../articles/untrusted.html">Decoding untrusted CBOR</a></li>
     <li><a class="dropdown-item" href="../articles/cose-webauthn.html">COSE and WebAuthn</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>MessagePack</h6></li>
+    <li><a class="dropdown-item" href="../articles/msgpack.html">Get started with MessagePack</a></li>
+    <li><a class="dropdown-item" href="../articles/msgpack-untrusted.html">Decode untrusted MessagePack</a></li>
+    <li><a class="dropdown-item" href="../articles/msgpack-examples.html">Recipes</a></li>
+    <li><a class="dropdown-item" href="../articles/msgpack-mapping.html">How MessagePack maps to R</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -42,9 +48,51 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="zucbor-development-version">zucbor (development version)<a class="anchor" aria-label="anchor" href="#zucbor-development-version"></a></h2>
+<div class="section level3">
+<h3 id="messagepack-development-version">MessagePack<a class="anchor" aria-label="anchor" href="#messagepack-development-version"></a></h3>
+<ul><li><p>zucbor reads and writes MessagePack as well as CBOR: the zumsgpack package, version 0.1.0, which was never on CRAN, joined it with the same functions, the same behaviour and the same condition classes (<a href="https://github.com/pedrobtz/zucbor/issues/137" class="external-link">#137</a>). <code><a href="../reference/msgpack_decode.html">msgpack_decode()</a></code>, <code><a href="../reference/msgpack_decode.html">msgpack_decode_seq()</a></code>, <code><a href="../reference/msgpack_decode_prefix.html">msgpack_decode_prefix()</a></code>, <code><a href="../reference/msgpack_read.html">msgpack_read()</a></code>, <code><a href="../reference/msgpack_read_seq.html">msgpack_read_seq()</a></code>, <code><a href="../reference/msgpack_validate.html">msgpack_validate()</a></code>, <code><a href="../reference/msgpack_annotate.html">msgpack_annotate()</a></code>, <code><a href="../reference/msgpack_encode.html">msgpack_encode()</a></code>, <code><a href="../reference/msgpack_encode.html">msgpack_encode_seq()</a></code>, <code><a href="../reference/msgpack-values.html">msgpack_map()</a></code>, <code><a href="../reference/msgpack-values.html">msgpack_ext()</a></code>, <code><a href="../reference/msgpack-values.html">msgpack_bigint()</a></code>, the <code><a href="../reference/as_msgpack.html">as_msgpack()</a></code> generic and <code><a href="../reference/zumsgpack_info.html">zumsgpack_info()</a></code> sit beside the <code>cbor_*()</code> functions, and their errors inherit from <code>zumsgpack_error</code>. Start with <code><a href="../articles/msgpack.html">vignette("msgpack")</a></code>. Building zucbor now needs zubin and zufast (<code>LinkingTo:</code>), both header-only.</p></li>
+<li><p>On Windows arm64, printing a <code>msgpack_map</code> now labels a whole-number double key beyond 2^53 in its exact digits: zumsgpack 0.1.0 showed <code>2^63</code> as <code>[[9223372036854776028]]</code> there, because R’s <code><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf()</a></code> does not format such numbers exactly on that platform (<a href="https://github.com/pedrobtz/zucbor/issues/137" class="external-link">#137</a>).</p></li>
+</ul><p>What the MessagePack functions do, as zumsgpack 0.1.0’s notes gave it:</p>
+<div class="section level4">
+<h4 id="decoding-development-version">Decoding<a class="anchor" aria-label="anchor" href="#decoding-development-version"></a></h4>
+<ul><li>
+<code><a href="../reference/msgpack_decode.html">msgpack_decode()</a></code> turns MessagePack bytes into ordinary R values: integers as integer or double vectors by size, floats exactly, <code>str</code> as UTF-8 character, <code>bin</code> as raw, arrays as atomic vectors when their elements agree and lists otherwise, and maps as named lists, or as <code>msgpack_map</code> when a key is not a string.</li>
+<li>Every input is checked whole before any R value is built: each length and count against the bytes there are, UTF-8 in every string, duplicate map keys by value, and the <code>max_depth</code>, <code>max_size</code> and <code>max_items</code> limits, each with a default. <code><a href="../reference/msgpack_validate.html">msgpack_validate()</a></code> runs the check alone.</li>
+<li>Every failure is a classed condition inheriting <code>zumsgpack_error</code>, with the byte offset at fault and the call as you typed it.</li>
+<li>Timestamps (extension type -1) become <code>POSIXct</code> in UTC; other extension types become <code>msgpack_ext</code>, or what an <code>ext_handlers</code> function makes of them. Integers beyond 2^53 follow <code>big_integers</code>: <code>msgpack_bigint</code>, the nearest double, or an error.</li>
+<li>
+<code>data_frame = TRUE</code> reads an array of maps as a data frame, within a <code>max_cells</code> budget checked before anything is allocated.</li>
+</ul></div>
+<div class="section level4">
+<h4 id="encoding-development-version">Encoding<a class="anchor" aria-label="anchor" href="#encoding-development-version"></a></h4>
+<ul><li>
+<code><a href="../reference/msgpack_encode.html">msgpack_encode()</a></code> writes R values deterministically: the same value gives the same bytes on every platform. Integers take their smallest form, doubles are <code>float 64</code> (or <code>float 32</code> when exact, with <code>floats = "shortest"</code>), and map entries are sorted by their encoded keys, with duplicates refused.</li>
+<li>
+<code>POSIXct</code> and <code>Date</code> are written as timestamps, factors as their labels, and data frames as an array of maps, one per row. <code><a href="../reference/msgpack-values.html">msgpack_map()</a></code>, <code><a href="../reference/msgpack-values.html">msgpack_ext()</a></code> and <code><a href="../reference/msgpack-values.html">msgpack_bigint()</a></code> build the values R has no type for, and an <code><a href="../reference/as_msgpack.html">as_msgpack()</a></code> method teaches the encoder a class of your own.</li>
+<li>Values with no MessagePack form are refused, never approximated: complex numbers, environments, S4 objects without an <code><a href="../reference/as_msgpack.html">as_msgpack()</a></code> method, strings that cannot be translated to UTF-8, and data frame columns with no per-row form, such as nested data frames and matrices.</li>
+</ul></div>
+<div class="section level4">
+<h4 id="sequences-files-and-streams-development-version">Sequences, files and streams<a class="anchor" aria-label="anchor" href="#sequences-files-and-streams-development-version"></a></h4>
+<ul><li>
+<code><a href="../reference/msgpack_encode.html">msgpack_encode_seq()</a></code> and <code><a href="../reference/msgpack_decode.html">msgpack_decode_seq()</a></code> write and read objects back to back; <code><a href="../reference/msgpack_decode_prefix.html">msgpack_decode_prefix()</a></code> decodes the object a raw vector starts with and says how many bytes it used.</li>
+<li>
+<code><a href="../reference/msgpack_read.html">msgpack_read()</a></code> reads one object from a file, a URL or a connection, and <code><a href="../reference/msgpack_read_seq.html">msgpack_read_seq()</a></code> a sequence. With <code>each =</code>, <code><a href="../reference/msgpack_read_seq.html">msgpack_read_seq()</a></code> passes each object on in turn, in memory bounded by the largest object, and every object before a malformed one reaches it. Files are read as their bytes, never decompressed, and a file or URL that cannot be opened is <code>zumsgpack_io_error</code>.</li>
+</ul></div>
+<div class="section level4">
+<h4 id="tools-development-version">Tools<a class="anchor" aria-label="anchor" href="#tools-development-version"></a></h4>
+<ul><li>
+<code><a href="../reference/msgpack_annotate.html">msgpack_annotate()</a></code> prints an annotated hex dump: what every byte is, with offsets and nesting.</li>
+<li>
+<code><a href="../reference/zumsgpack_info.html">zumsgpack_info()</a></code> reports the limits’ defaults and the versions of zubin and zufast the package was built against.</li>
+<li>A vignette on decoding untrusted MessagePack, a Get started vignette, and website articles on how MessagePack maps to R and on recipes: nanosecond timestamps, a type of your own, a Fluentd forward stream.</li>
+</ul></div>
+</div>
+<div class="section level3">
+<h3 id="cbor-development-version">CBOR<a class="anchor" aria-label="anchor" href="#cbor-development-version"></a></h3>
 <ul><li><p><code><a href="../reference/cbor_read.html">cbor_read()</a></code> and <code><a href="../reference/cbor_read.html">cbor_read_seq()</a></code> read a file’s bytes as they are. A file that began with a compression magic number was decompressed first, so a CBOR file starting with the byte string <code>42 5a 68</code> was misread, sometimes as empty and without an error, though the same bytes in a raw vector or behind a URL were read correctly. To read a compressed file, pass <code>gzfile(path)</code> (<a href="https://github.com/pedrobtz/zucbor/issues/135" class="external-link">#135</a>).</p></li>
 <li><p>Reading a FIFO by its path no longer warns about <code>raw = TRUE</code> (<a href="https://github.com/pedrobtz/zucbor/issues/112" class="external-link">#112</a>).</p></li>
 </ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.1" id="zucbor-011">zucbor 0.1.1<a class="anchor" aria-label="anchor" href="#zucbor-011"></a></h2><p class="text-muted">CRAN release: 2026-12-05</p>
 <ul><li><p>With <code>duplicate_keys = FALSE</code>, the default, the decoders now refuse a map two of whose keys become the same R value once converted: <code>1</code> and the bignum <code>2(h'01')</code>, a tag 0 and a tag 1 for one instant, <code>[1]</code> and <code>[0x1801]</code>, <code>null</code> and <code>undefined</code>, or <code>"a"</code> and <code>55799("a")</code>. Such a map passed the duplicate-key check, which compares tagged and container keys by their encoding, and gave a <code>cbor_map</code> that <code><a href="../reference/cbor_encode.html">cbor_encode()</a></code> refused, or a list with a repeated name. It is a <code>zucbor_duplicate_key</code> with status <code>"ZU_ERR_KEY_COLLISION"</code> at the second key. <code><a href="../reference/cbor_validate.html">cbor_validate()</a></code>, which converts nothing, still accepts it (<a href="https://github.com/pedrobtz/zucbor/issues/74" class="external-link">#74</a>, <a href="https://github.com/pedrobtz/zucbor/issues/99" class="external-link">#99</a>, <a href="https://github.com/pedrobtz/zucbor/issues/100" class="external-link">#100</a>, <a href="https://github.com/pedrobtz/zucbor/issues/101" class="external-link">#101</a>, <a href="https://github.com/pedrobtz/zucbor/issues/105" class="external-link">#105</a>).</p></li>

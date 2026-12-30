@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Deterministic and Secure CBOR Encoding and Decoding • zucbor</title>
+<title>Deterministic, Secure CBOR and MessagePack Encoding and Decoding • zucbor</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Deterministic and Secure CBOR Encoding and Decoding">
-<meta name="description" content="Encodes R values as Concise Binary Object Representation (CBOR, RFC 8949; Bormann and Hoffman (2020) &lt;doi:10.17487/RFC8949&gt;) and decodes CBOR into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers and devices cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. Uses a bundled copy of the TinyCBOR library (&lt;https://github.com/intel/tinycbor&gt;), so no system library is required.">
-<meta property="og:description" content="Encodes R values as Concise Binary Object Representation (CBOR, RFC 8949; Bormann and Hoffman (2020) &lt;doi:10.17487/RFC8949&gt;) and decodes CBOR into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers and devices cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. Uses a bundled copy of the TinyCBOR library (&lt;https://github.com/intel/tinycbor&gt;), so no system library is required.">
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Deterministic, Secure CBOR and MessagePack Encoding and Decoding">
+<meta name="description" content="Encodes R values as Concise Binary Object Representation (CBOR, RFC 8949; Bormann and Hoffman (2020) &lt;doi:10.17487/RFC8949&gt;) and as MessagePack, the binary serialization format of Furuhashi (2013) &quot;MessagePack specification&quot; &lt;https://github.com/msgpack/msgpack/blob/master/spec.md&gt;, and decodes both into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers and devices cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. MessagePack timestamps convert to and from POSIXct, and extension types can be given meaning by user handlers. Uses a bundled copy of the TinyCBOR library (&lt;https://github.com/intel/tinycbor&gt;), so no system library is required.">
+<meta property="og:description" content="Encodes R values as Concise Binary Object Representation (CBOR, RFC 8949; Bormann and Hoffman (2020) &lt;doi:10.17487/RFC8949&gt;) and as MessagePack, the binary serialization format of Furuhashi (2013) &quot;MessagePack specification&quot; &lt;https://github.com/msgpack/msgpack/blob/master/spec.md&gt;, and decodes both into ordinary R vectors and lists. Decoding checks the whole input against configurable depth, size and item limits before any R object is built, so untrusted input from network peers and devices cannot drive large allocations. Encoding is deterministic: identical R objects always produce identical bytes. MessagePack timestamps convert to and from POSIXct, and extension types can be given meaning by user handlers. Uses a bundled copy of the TinyCBOR library (&lt;https://github.com/intel/tinycbor&gt;), so no system library is required.">
 <meta name="robots" content="noindex">
 </head>
 <body>
@@ -40,6 +40,12 @@
     <li><a class="dropdown-item" href="articles/examples.html">Examples</a></li>
     <li><a class="dropdown-item" href="articles/untrusted.html">Decoding untrusted CBOR</a></li>
     <li><a class="dropdown-item" href="articles/cose-webauthn.html">COSE and WebAuthn</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>MessagePack</h6></li>
+    <li><a class="dropdown-item" href="articles/msgpack.html">Get started with MessagePack</a></li>
+    <li><a class="dropdown-item" href="articles/msgpack-untrusted.html">Decode untrusted MessagePack</a></li>
+    <li><a class="dropdown-item" href="articles/msgpack-examples.html">Recipes</a></li>
+    <li><a class="dropdown-item" href="articles/msgpack-mapping.html">How MessagePack maps to R</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
@@ -61,7 +67,7 @@
 </h1></div>
 <!-- badges: start -->
 
-<p>zucbor encodes and decodes CBOR (RFC 8949), the binary counterpart of JSON, to and from ordinary R vectors and lists. It is built for input you do not trust — COSE and CWT tokens, WebAuthn passkey data, CoAP device telemetry — and for output that must be byte-exact.</p>
+<p>zucbor encodes and decodes CBOR (RFC 8949), the binary counterpart of JSON, to and from ordinary R vectors and lists. It is built for input you do not trust — COSE and CWT tokens, WebAuthn passkey data, CoAP device telemetry — and for output that must be byte-exact. It does the same for <a href="https://msgpack.org" class="external-link">MessagePack</a>, the binary format of Fluentd’s forward protocol and neovim’s RPC, with the same guarantees.</p>
 <ul>
 <li>
 <strong>Decoding checks the whole input before building anything.</strong> Well-formedness, UTF-8, tag content, duplicate map keys and configurable depth, size and item limits are all enforced first, so a length header can never make R allocate for data the input does not contain.</li>
@@ -132,9 +138,26 @@
 <p><code>-7</code> is a double in R, but it is written as the integer a COSE algorithm identifier must be: a whole double is always an integer in CBOR.</p>
 </div>
 <div class="section level2">
+<h2 id="messagepack">MessagePack<a class="anchor" aria-label="anchor" href="#messagepack"></a>
+</h2>
+<p>The <code>msgpack_*()</code> functions, which came from the zumsgpack package, do for MessagePack what the <code>cbor_*()</code> ones do for CBOR:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/msgpack_encode.html">msgpack_encode</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"sensor-1"</span>, values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">20.5</span>, <span class="fl">21.5</span><span class="op">)</span>, ok <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">b</span></span>
+<span><span class="co">#&gt;  [1] 83 a2 6f 6b c3 a4 6e 61 6d 65 a8 73 65 6e 73 6f 72 2d 31 a6 76 61 6c 75 65</span></span>
+<span><span class="co">#&gt; [26] 73 92 cb 40 34 80 00 00 00 00 00 cb 40 35 80 00 00 00 00 00</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="reference/msgpack_decode.html">msgpack_decode</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; List of 3</span></span>
+<span><span class="co">#&gt;  $ ok    : logi TRUE</span></span>
+<span><span class="co">#&gt;  $ name  : chr "sensor-1"</span></span>
+<span><span class="co">#&gt;  $ values: num [1:2] 20.5 21.5</span></span></code></pre></div>
+<p>The names come back in the order the encoder sorted the keys, shorter first, so the bytes never depend on the order the list was built in. Timestamps become <code>POSIXct</code>, arrays of records become data frames on request, and a stream can be read one object at a time.</p>
+</div>
+<div class="section level2">
 <h2 id="what-zucbor-is-not">What zucbor is not<a class="anchor" aria-label="anchor" href="#what-zucbor-is-not"></a>
 </h2>
-<p>It decodes and encodes CBOR. It does not verify COSE signatures, validate against CDDL schemas, or decode base64: those belong to other packages.</p>
+<p>It decodes and encodes CBOR and MessagePack. It does not verify COSE signatures, validate against CDDL schemas, or decode base64: those belong to other packages.</p>
 </div>
 <div class="section level2">
 <h2 id="learn-more">Learn more<a class="anchor" aria-label="anchor" href="#learn-more"></a>
@@ -148,6 +171,8 @@
 <a href="https://pedrobtz.github.io/zucbor/articles/examples.html">Examples</a>: worked examples for COSE keys, wide integers, dates, embedded CBOR, telemetry, files and limits.</li>
 <li>
 <code><a href="reference/cbor_decode.html">?cbor_decode</a></code> and <code><a href="reference/cbor_encode.html">?cbor_encode</a></code> state the full mapping between CBOR and R.</li>
+<li>
+<code><a href="articles/msgpack.html">vignette("msgpack", package = "zucbor")</a></code>: encode a record as MessagePack, decode it, and read a file of records; then <code><a href="articles/msgpack-untrusted.html">vignette("msgpack-untrusted", package = "zucbor")</a></code> for the limits and streams from network peers, and the <a href="https://pedrobtz.github.io/zucbor/articles/msgpack-examples.html">MessagePack recipes</a> and <a href="https://pedrobtz.github.io/zucbor/articles/msgpack-mapping.html">mapping</a> articles.</li>
 </ul>
 <p>zucbor is one of the <code>zu*</code> packages, with <a href="https://github.com/pedrobtz/zujson" class="external-link">zujson</a>, <a href="https://github.com/pedrobtz/zuyaml" class="external-link">zuyaml</a> and <a href="https://github.com/pedrobtz/zuxml" class="external-link">zuxml</a>.</p>
 </div>

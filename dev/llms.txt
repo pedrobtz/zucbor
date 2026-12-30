@@ -3,7 +3,9 @@
 zucbor encodes and decodes CBOR (RFC 8949), the binary counterpart of
 JSON, to and from ordinary R vectors and lists. It is built for input
 you do not trust — COSE and CWT tokens, WebAuthn passkey data, CoAP
-device telemetry — and for output that must be byte-exact.
+device telemetry — and for output that must be byte-exact. It does the
+same for [MessagePack](https://msgpack.org), the binary format of
+Fluentd’s forward protocol and neovim’s RPC, with the same guarantees.
 
 - **Decoding checks the whole input before building anything.**
   Well-formedness, UTF-8, tag content, duplicate map keys and
@@ -97,11 +99,35 @@ identical(cbor_encode(list(b = 1, a = 2)), cbor_encode(list(a = 2, b = 1)))
 `-7` is a double in R, but it is written as the integer a COSE algorithm
 identifier must be: a whole double is always an integer in CBOR.
 
+## MessagePack
+
+The `msgpack_*()` functions, which came from the zumsgpack package, do
+for MessagePack what the `cbor_*()` ones do for CBOR:
+
+``` r
+
+b <- msgpack_encode(list(name = "sensor-1", values = c(20.5, 21.5), ok = TRUE))
+b
+#>  [1] 83 a2 6f 6b c3 a4 6e 61 6d 65 a8 73 65 6e 73 6f 72 2d 31 a6 76 61 6c 75 65
+#> [26] 73 92 cb 40 34 80 00 00 00 00 00 cb 40 35 80 00 00 00 00 00
+
+str(msgpack_decode(b))
+#> List of 3
+#>  $ ok    : logi TRUE
+#>  $ name  : chr "sensor-1"
+#>  $ values: num [1:2] 20.5 21.5
+```
+
+The names come back in the order the encoder sorted the keys, shorter
+first, so the bytes never depend on the order the list was built in.
+Timestamps become `POSIXct`, arrays of records become data frames on
+request, and a stream can be read one object at a time.
+
 ## What zucbor is not
 
-It decodes and encodes CBOR. It does not verify COSE signatures,
-validate against CDDL schemas, or decode base64: those belong to other
-packages.
+It decodes and encodes CBOR and MessagePack. It does not verify COSE
+signatures, validate against CDDL schemas, or decode base64: those
+belong to other packages.
 
 ## Learn more
 
@@ -116,6 +142,15 @@ packages.
   and
   [`?cbor_encode`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_encode.md)
   state the full mapping between CBOR and R.
+- [`vignette("msgpack", package = "zucbor")`](https://pedrobtz.github.io/zucbor/dev/articles/msgpack.md):
+  encode a record as MessagePack, decode it, and read a file of records;
+  then
+  [`vignette("msgpack-untrusted", package = "zucbor")`](https://pedrobtz.github.io/zucbor/dev/articles/msgpack-untrusted.md)
+  for the limits and streams from network peers, and the [MessagePack
+  recipes](https://pedrobtz.github.io/zucbor/articles/msgpack-examples.html)
+  and
+  [mapping](https://pedrobtz.github.io/zucbor/articles/msgpack-mapping.html)
+  articles.
 
 zucbor is one of the `zu*` packages, with
 [zujson](https://github.com/pedrobtz/zujson),
@@ -124,7 +159,7 @@ zucbor is one of the `zu*` packages, with
 
 # Package index
 
-## Decode
+## CBOR: decode
 
 - [`cbor_decode()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_decode.md)
   [`cbor_decode_seq()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_decode.md)
@@ -141,13 +176,13 @@ zucbor is one of the `zu*` packages, with
 - [`cbor_annotate()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_annotate.md)
   : Annotated hex dump of CBOR
 
-## Encode
+## CBOR: encode
 
 - [`cbor_encode()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_encode.md)
   [`cbor_encode_seq()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_encode.md)
   : Encode R values as CBOR
 
-## Tags and classes of your own
+## CBOR: tags and classes of your own
 
 - [`as_cbor()`](https://pedrobtz.github.io/zucbor/dev/reference/as_cbor.md)
   :
@@ -156,7 +191,7 @@ zucbor is one of the `zu*` packages, with
   [`cbor_encode()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor_encode.md)
   a class
 
-## Values without an R type
+## CBOR: values without an R type
 
 - [`cbor_map()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor-values.md)
   [`cbor_tag()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor-values.md)
@@ -164,7 +199,7 @@ zucbor is one of the `zu*` packages, with
   [`cbor_bigint()`](https://pedrobtz.github.io/zucbor/dev/reference/cbor-values.md)
   : CBOR values without a native R type
 
-## Errors and build information
+## CBOR: errors and build information
 
 - [`zucbor-conditions`](https://pedrobtz.github.io/zucbor/dev/reference/zucbor-conditions.md)
   : Conditions raised by zucbor
@@ -172,7 +207,53 @@ zucbor is one of the `zu*` packages, with
   : Build information
 - [`zucbor`](https://pedrobtz.github.io/zucbor/dev/reference/zucbor-package.md)
   [`zucbor-package`](https://pedrobtz.github.io/zucbor/dev/reference/zucbor-package.md)
-  : zucbor: Deterministic and Secure CBOR Encoding and Decoding
+  : zucbor: Deterministic, Secure CBOR and MessagePack Encoding and
+  Decoding
+
+## MessagePack: decode
+
+- [`msgpack_decode()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_decode.md)
+  [`msgpack_decode_seq()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_decode.md)
+  : Decode MessagePack
+- [`msgpack_decode_prefix()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_decode_prefix.md)
+  : Decode the MessagePack object at the start of a raw vector
+- [`msgpack_read()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_read.md)
+  : Read MessagePack from a file or connection
+- [`msgpack_read_seq()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_read_seq.md)
+  : Read a sequence of MessagePack objects
+- [`msgpack_validate()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_validate.md)
+  : Validate MessagePack
+- [`msgpack_annotate()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_annotate.md)
+  : Annotated hex dump of MessagePack
+
+## MessagePack: encode
+
+- [`msgpack_encode()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_encode.md)
+  [`msgpack_encode_seq()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_encode.md)
+  : Encode R values as MessagePack
+
+## MessagePack: classes of your own
+
+- [`as_msgpack()`](https://pedrobtz.github.io/zucbor/dev/reference/as_msgpack.md)
+  :
+
+  Teach
+  [`msgpack_encode()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack_encode.md)
+  a class
+
+## MessagePack: values without an R type
+
+- [`msgpack_map()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack-values.md)
+  [`msgpack_ext()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack-values.md)
+  [`msgpack_bigint()`](https://pedrobtz.github.io/zucbor/dev/reference/msgpack-values.md)
+  : MessagePack values without a native R type
+
+## MessagePack: errors and build information
+
+- [`zumsgpack-conditions`](https://pedrobtz.github.io/zucbor/dev/reference/zumsgpack-conditions.md)
+  : Conditions raised by the MessagePack functions
+- [`zumsgpack_info()`](https://pedrobtz.github.io/zucbor/dev/reference/zumsgpack_info.md)
+  : Build information
 
 # Articles
 
@@ -185,3 +266,32 @@ zucbor is one of the `zu*` packages, with
   CBOR](https://pedrobtz.github.io/zucbor/dev/articles/untrusted.md):
 - [COSE and
   WebAuthn](https://pedrobtz.github.io/zucbor/dev/articles/cose-webauthn.md):
+
+### MessagePack
+
+- [Get started with
+  MessagePack](https://pedrobtz.github.io/zucbor/dev/articles/msgpack.md):
+
+  Encode a record as MessagePack, read its bytes, decode it back, and
+  write records to a file and read them back, one at a time or as a
+  table.
+
+- [Decode untrusted
+  MessagePack](https://pedrobtz.github.io/zucbor/dev/articles/msgpack-untrusted.md):
+
+  What the decoder checks before it builds anything, the limits that
+  bound what an input can cost, duplicate keys, and reading a stream
+  from a peer.
+
+- [Recipes](https://pedrobtz.github.io/zucbor/dev/articles/msgpack-examples.md):
+
+  Short answers to tasks that come up when a protocol speaks
+  MessagePack: exact timestamps, a type of your own, a Fluentd stream,
+  other framing.
+
+- [How MessagePack maps to
+  R](https://pedrobtz.github.io/zucbor/dev/articles/msgpack-mapping.md):
+
+  What each MessagePack type becomes in R and each R value in
+  MessagePack, the classes for values R has no type for, and what does
+  not round-trip.

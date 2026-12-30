@@ -23,6 +23,12 @@
     <li><a class="dropdown-item" href="../articles/examples.html">Examples</a></li>
     <li><a class="dropdown-item" href="../articles/untrusted.html">Decoding untrusted CBOR</a></li>
     <li><a class="dropdown-item" href="../articles/cose-webauthn.html">COSE and WebAuthn</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>MessagePack</h6></li>
+    <li><a class="dropdown-item" href="../articles/msgpack.html">Get started with MessagePack</a></li>
+    <li><a class="dropdown-item" href="../articles/msgpack-untrusted.html">Decode untrusted MessagePack</a></li>
+    <li><a class="dropdown-item" href="../articles/msgpack-examples.html">Recipes</a></li>
+    <li><a class="dropdown-item" href="../articles/msgpack-mapping.html">How MessagePack maps to R</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -52,7 +58,21 @@
         </dd><dt><a href="cose-webauthn.html">COSE and WebAuthn</a></dt>
         <dd>
       </dd></dl></div>
-  </main></div>
+    <div class="section ">
+      <h3>MessagePack</h3>
+      <div class="section-desc"></div>
+
+      <dl><dt><a href="msgpack.html">Get started with MessagePack</a></dt>
+        <dd><p>Encode a record as MessagePack, read its bytes, decode it back, and write records to a file and read them back, one at a time or as a table.</p>
+        </dd><dt><a href="msgpack-untrusted.html">Decode untrusted MessagePack</a></dt>
+        <dd><p>What the decoder checks before it builds anything, the limits that bound what an input can cost, duplicate keys, and reading a stream from a peer.</p>
+        </dd><dt><a href="msgpack-examples.html">Recipes</a></dt>
+        <dd><p>Short answers to tasks that come up when a protocol speaks MessagePack: exact timestamps, a type of your own, a Fluentd stream, other framing.</p>
+        </dd><dt><a href="msgpack-mapping.html">How MessagePack maps to R</a></dt>
+        <dd><p>What each MessagePack type becomes in R and each R value in MessagePack, the classes for values R has no type for, and what does not round-trip.</p>
+      </dd></dl></div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside></div>
 
 
     <footer><div class="pkgdown-footer-left">
